@@ -74,7 +74,12 @@ const clientSchema = z.object({
     email: z.string().trim().email("E-mail invalide."),
   })).min(1, "Au moins un contact est requis."),
   activity: z.string().trim().min(2, "L’activité est requise.").max(120, "Activité trop longue (120 caractères maximum)."),
-  website: z.string().trim().url("L’adresse du site internet est invalide."),
+  /*
+   * Facultatif : beaucoup de commerces n'ont qu'une page Instagram, et refuser
+   * la création pour un site qui n'existe pas bloquait l'ouverture du dossier.
+   * Saisi, il reste vérifié — la même règle que la modification de la fiche.
+   */
+  website: z.string().trim().url("L’adresse du site internet est invalide.").optional().or(z.literal("")),
   city: z.string().trim().min(2, "La ville est requise.").max(100, "Ville trop longue (100 caractères maximum)."),
   postalCode: z.string().regex(/^\d{5}$/, "Le code postal doit contenir 5 chiffres."),
   audience: z.string().trim().min(3, "La clientèle cible est requise.").max(300, "Clientèle cible trop longue (300 caractères maximum)."),
@@ -194,7 +199,7 @@ function clientSettings(
       ...existingBrandProfile,
       clientType: input.clientType,
       activity: sanitizeText(input.activity, 120),
-      website: input.website,
+      website: input.website ?? "",
       city: sanitizeText(input.city, 100),
       postalCode: input.postalCode,
       audience: sanitizeText(input.audience, 300),
