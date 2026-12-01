@@ -116,9 +116,19 @@ export default async function InvoicingPage() {
           totalCents: clientLines.reduce((total, line) => total + lineTotalCents(line), 0),
           lineCount: clientLines.length,
           status: statusByKey.get(`${clientId}|${month}`) ?? ("a_faire" as InvoiceStatus),
+          /*
+           * Une entrée par prestation, label et date séparés : réunies par un
+           * même « · », l'intitulé de l'une et la date de l'autre ne se
+           * distinguaient plus — « Gestion des réseaux · mois 12 · 2026-12-01
+           * · Shooting express · 2026-12-20 » se lit comme une seule phrase.
+           */
           details: clientLines
             .sort((a, b) => a.performedOn.localeCompare(b.performedOn))
-            .map((line) => `${line.label} · ${line.performedOn}`),
+            .map((line) => ({
+              label: line.label,
+              performedOn: line.performedOn,
+              totalCents: lineTotalCents(line),
+            })),
         }))
         .sort((a, b) => a.clientName.localeCompare(b.clientName, "fr"));
 

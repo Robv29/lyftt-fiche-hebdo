@@ -13,13 +13,27 @@ import {
 } from "@/lib/domain/invoicing";
 import { deleteMonthInvoice, setInvoiceStatus, setMonthInvoiceStatus, type BudgetActionResult } from "../actions";
 
+/** Une prestation de la facture : ce qui a été fait, quand, et pour combien. */
+export interface DossierLine {
+  label: string;
+  performedOn: string;
+  totalCents: number;
+}
+
 export interface ClientDossier {
   clientId: string;
   clientName: string;
   totalCents: number;
   lineCount: number;
   status: InvoiceStatus;
-  details: string[];
+  details: DossierLine[];
+}
+
+/** 20 décembre, pas 2026-12-20 : la facture se relit, elle ne se trie pas. */
+const dayFormat = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
+
+function formatDay(date: string): string {
+  return dayFormat.format(new Date(`${date}T12:00:00Z`));
 }
 
 export interface MonthDossier {
@@ -143,9 +157,22 @@ export function InvoiceRun({ dossiers }: { dossiers: MonthDossier[] }) {
                         <Link href={`/budget/${client.clientId}`} className="text-sm font-medium hover:underline">
                           {client.clientName}
                         </Link>
-                        <p className="mt-0.5 truncate text-xs text-ink-faint" title={client.details.join(" · ")}>
-                          {client.details.join(" · ")}
-                        </p>
+                        {/*
+                          Une ligne par prestation : l'intitulé à gauche, sa
+                          date et son montant à droite. En une seule ligne
+                          tronquée, on ne savait plus où finissait l'une et où
+                          commençait la suivante.
+                        */}
+                        <ul className="mt-1 space-y-0.5">
+                          {client.details.map((line, index) => (
+                            <li key={`${line.label}-${line.performedOn}-${index}`} className="flex items-baseline gap-2 text-xs text-ink-faint">
+                              <span className="truncate">{line.label}</span>
+                              <span className="ml-auto shrink-0 tabular-nums">
+                                {formatDay(line.performedOn)} · {formatEuros(line.totalCents)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
                       </div>
                       <div className="flex items-center gap-3">
                         <strong className="text-sm">{formatEuros(client.totalCents)}</strong>
