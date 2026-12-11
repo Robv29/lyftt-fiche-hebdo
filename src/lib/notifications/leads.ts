@@ -56,3 +56,44 @@ export async function leadRecipients(
   console.error(`[${context}] aucun dirigeant actif à alerter`);
   return { emails: [], role: null };
 }
+
+/**
+ * À qui s'adresse un compte rendu interne : l'équipe, par rôle.
+ *
+ * Même principe que `leadRecipients`, et le même interdit — aucune adresse
+ * dans le code —, mais sans repli en cascade : ici on ne cherche pas « qui
+ * décide », on cherche **tout le monde**. Les rôles sont donnés par l'appelant
+ * (`MEETING_MINUTES_ROLES` pour la réunion du lundi), parce que c'est une règle
+ * métier et qu'elle n'a rien à faire dans un module d'envoi.
+ *
+ * Une liste vide n'est pas une erreur ici : elle se dit à l'appelant, qui
+ * décidera s'il doit échouer ou simplement ne rien envoyer.
+ */
+export async function teamRecipients(
+  admin: SupabaseClient,
+  context: string,
+  roles: readonly AppRole[],
+): Promise<string[]> {
+  if (roles.length === 0) return [];
+
+  const { data, error } = await admin
+    .from("profiles")
+    .select("email")
+    .in("role", roles as unknown as string[])
+    .eq("is_active", true)
+    // Ordre déterministe : les mêmes destinataires, dans le même ordre, d'une
+    // semaine sur l'autre.
+    .order("created_at", { ascending: true })
+    .order("email", { ascending: true });
+
+  if (error) {
+    console.error(`[${context}] lecture de l'équipe impossible`, error.message);
+    return [];
+  }
+
+  return [...new Set(
+    (data ?? [])
+      .map((profile) => String(profile.email ?? "").trim().toLowerCase())
+      .filter((email) => email.includes("@")),
+  )];
+}

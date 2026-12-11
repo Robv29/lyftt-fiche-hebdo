@@ -8,8 +8,11 @@ import { PRODUCTION_LEAD_ROLES } from "@/lib/domain/production-board";
 import { countUnclassifiedShootings } from "@/lib/shootings/query";
 import { readWeeklyAdviceForPopup } from "@/lib/internal/weekly-advice-read";
 import { readLatePublications } from "@/lib/internal/late-publications-read";
+import { readMeetingAlert } from "@/lib/internal/weekly-meeting-read";
+import { isMeetingDay, meetingAlertActive } from "@/lib/domain/weekly-meeting";
 import { WeeklyAdvicePopup } from "./WeeklyAdvicePopup";
 import { LatePublicationsPopup } from "./LatePublicationsPopup";
+import { MeetingPopup } from "./MeetingPopup";
 
 /** §8 — La navigation porte la pastille des retours clients à traiter. */
 export default async function InternalLayout({
@@ -226,7 +229,28 @@ export default async function InternalLayout({
       })
     : Promise.resolve(null);
 
-  const [{ count: trackingReports }, unclassifiedShootings, weeklyAdvice, latePublications] = await Promise.all([
+  /*
+   * Réunion du lundi.
+   *
+   * Une seule ligne, prise sur l'index d'unicité `(iso_year, iso_week)` : le
+   * coût des deux lectures des conseils hebdo, et moins que n'importe laquelle
+   * des pastilles de production ci-dessus. Bornée aux trois rôles qui
+   * produisent — ce sont exactement ceux que la politique de `weekly_meetings`
+   * autorise, le filtre n'évite donc qu'un aller-retour inutile pour les
+   * comptes que la base laisserait les mains vides.
+   *
+   * Même durcissement que les pastilles, et pour la même raison : la coquille
+   * est rendue par tous les écrans internes. Une pastille muette est un
+   * désagrément, un écran blanc est une panne.
+   */
+  const meetingAlertQuery = EDITORIAL_ROLES.includes(profile.role)
+    ? readMeetingAlert(supabase).catch((error) => {
+        console.error("[réunion] lecture impossible", error);
+        return null;
+      })
+    : Promise.resolve(null);
+
+  const [{ count: trackingReports }, unclassifiedShootings, weeklyAdvice, latePublications, meetingAlert] = await Promise.all([
     trackingReportsQuery.then((result) => result, (error) => {
       console.error("[pastille comptes rendus] lecture impossible", error);
       return { count: 0 } as { count: number | null };
@@ -239,6 +263,7 @@ export default async function InternalLayout({
       : Promise.resolve(0),
     weeklyAdviceQuery,
     latePublicationsQuery,
+    meetingAlertQuery,
   ]);
 
   const productionAlert = (dueTomorrow ?? 0) > 0
@@ -262,6 +287,42 @@ export default async function InternalLayout({
       }
     : null;
 
+  /*
+   * Pastille de la réunion du lundi.
+   *
+   * Rouge — le ton « decision » — et non une échéance qui approche : la réunion
+   * attend un geste, aujourd'hui, de la personne qui la voit. Allumée le lundi
+   * à partir de 9 h et éteinte par la clôture, jamais par un clic : c'est la
+   * demande du propriétaire, et c'est aussi ce qui l'empêche de devenir la
+   * pastille qu'on apprend à ignorer — elle ne tient qu'une journée par
+   * semaine.
+   *
+   * L'heure est jugée au serveur, donc au dernier chargement : un onglet
+   * ouvert à 8 h 55 garde une navigation éteinte jusqu'au chargement suivant.
+   * C'est la pop-up, elle, qui ouvre à l'heure juste — elle compare des
+   * instants dans le navigateur.
+   */
+  const now = new Date();
+  const meetingNeedsAttention = Boolean(meetingAlert)
+    && meetingAlertActive({ now, status: meetingAlert!.status });
+  const meetingNavAlert = meetingNeedsAttention
+    ? {
+        label: "Réunion de production du lundi à remplir",
+        tone: "decision" as const,
+      }
+    : null;
+
+  /*
+   * La pop-up est montée dès le lundi, même avant 9 h : elle arme son propre
+   * minuteur. La coquille ne décide que du jour — elle seule connaît l'heure de
+   * Paris — et de l'état de la réunion.
+   */
+  const meetingPopup = meetingAlert
+    && isMeetingDay(now)
+    && meetingAlert.status !== "cloturee"
+    ? meetingAlert
+    : null;
+
   // Les requêtes n'ont pas toutes la même forme : seul le compte nous intéresse.
   const productionBadge = (productionCounts as { count: number | null }[]).reduce(
     (total, result) => total + (result.count ?? 0),
@@ -282,6 +343,16 @@ export default async function InternalLayout({
     ? [{ href: "/production", label: "Corrections clients", icon: "layers", badge: productionBadge, alert: productionAlert }]
     : [
         { href: "/", label: "Vue d’ensemble", icon: "dashboard", badge: null },
+        /*
+         * La réunion vient juste après la vue d'ensemble, et avant le travail
+         * de la semaine : c'est l'ordre dans lequel le lundi se déroule. Elle
+         * n'est proposée qu'aux trois rôles qui produisent — un observateur n'y
+         * lirait rien, la politique de `weekly_meetings` ne lui ouvre aucune
+         * ligne, et un commercial n'a pas cette liste de liens du tout.
+         */
+        ...(managesProduction
+          ? [{ href: "/reunion", label: "Réunion", icon: "bell", badge: null, alert: meetingNavAlert }]
+          : []),
         { href: "/publications", label: "Publications", icon: "send", badge: null },
         { href: "/fiches", label: "Planning", icon: "calendar", badge: null },
         { href: "/clients", label: "Clients", icon: "users", badge: null },
@@ -340,11 +411,42 @@ export default async function InternalLayout({
         quand le compte retombe à zéro la ferait resurgir au compte suivant,
         par-dessus la checklist en cours.
       */}
-      {weeklyAdvice && !weeklyAdvice.seen ? <WeeklyAdvicePopup advice={weeklyAdvice}/> : null}
+      {/*
+        L'ordre d'urgence du lundi, et il est explicite :
+        **réunion > publications en retard > conseils de la semaine**.
+
+        La réunion passe devant parce qu'elle est le seul des trois à réclamer
+        un geste collectif daté — l'équipe est dans la salle à 9 h, elle n'y est
+        plus à 11 h — et parce qu'elle ne tient qu'une journée par semaine : son
+        privilège ne peut pas devenir la règle. Les deux autres ne sont pas
+        perdus pour autant, et c'est ce qui rend l'arbitrage honnête :
+
+        - l'alerte de retard s'ouvre toujours le lundi avant 9 h — précisément
+          la matinée où sa fenêtre porte le week-end — puis se retire une
+          seconde avant l'ouverture de la réunion, par le même `yieldAt` qui la
+          faisait déjà céder aux conseils. Elle revient au chargement suivant,
+          une fois la réunion clôturée ;
+        - les conseils ne sont pas montés du tout ce lundi-là. Leur instant
+          d'ouverture est 14 h 30, soit en pleine escalade : ils ne seraient pas
+          seulement en collision, ils passeraient par-dessus la fenêtre qui
+          vient d'annoncer l'e-mail aux dirigeants. Rien n'est perdu — leur
+          ligne « déjà vu » ne s'écrit qu'à la fermeture, et leur instant
+          d'ouverture est déjà passé : ils s'ouvrent au chargement suivant, dès
+          la réunion clôturée, sinon mardi.
+
+        Et c'est toujours la même raison technique qui interdit d'en ouvrir deux
+        à la fois : chacune sauvegarde puis restaure `document.body.style.overflow`,
+        donc la seconde capturerait la valeur déjà passée à `"hidden"` et la
+        restaurerait en sortant — la page resterait **non défilable**.
+      */}
+      {meetingPopup ? <MeetingPopup view={meetingPopup}/> : null}
+      {weeklyAdvice && !weeklyAdvice.seen && !meetingPopup ? <WeeklyAdvicePopup advice={weeklyAdvice}/> : null}
       {latePublications
         ? <LatePublicationsPopup
             view={latePublications}
-            yieldAt={weeklyAdvice && !weeklyAdvice.seen ? weeklyAdvice.opensAt : null}/>
+            yieldAt={meetingPopup
+              ? meetingPopup.opensAt
+              : weeklyAdvice && !weeklyAdvice.seen ? weeklyAdvice.opensAt : null}/>
         : null}
     </>
   );

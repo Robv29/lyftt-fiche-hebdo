@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { Icon } from "@/components/Icon";
 import { Portal } from "@/components/Portal";
+import { useModalChrome } from "@/components/useModalChrome";
 import type { WeeklyAdviceView } from "@/lib/domain/weekly-advice";
 import { WeeklyAdviceBody } from "./WeeklyAdviceBody";
 
@@ -14,7 +15,10 @@ import { WeeklyAdviceBody } from "./WeeklyAdviceBody";
  * sur le déclencheur. Aucune bibliothèque d'interface n'est installée ici, et
  * ce motif existe déjà en trois exemplaires (`UnpublishedWeekPanel`,
  * `ReviewBoard`, `ClientEditor`) : une quatrième variante maison aurait été une
- * accessibilité de plus à maintenir.
+ * accessibilité de plus à maintenir. La mécanique elle-même — verrou de
+ * défilement, Échap, piège de tabulation, retour du focus — vit désormais dans
+ * `useModalChrome`, partagée avec l'alerte des publications en retard et
+ * l'invitation à la réunion du lundi.
  *
  * Géométrie centrée, et non en tiroir latéral : c'est une lecture courte et
  * non une liste à parcourir. `max-h` plus défilement interne pour qu'elle
@@ -37,43 +41,10 @@ export function WeeklyAdviceDialog({
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   /*
-   * `onClose` change à chaque rendu du parent : le garder dans une référence
-   * évite de reposer l'écouteur de clavier et de re-déclencher le premier focus
-   * — ce qui, sur un parent qui se rafraîchit, ramènerait le curseur au bouton
-   * de fermeture pendant la lecture.
+   * Verrou de défilement, Échap, piège de tabulation et retour du focus : le
+   * motif partagé (`useModalChrome`), que cette fenêtre portait en propre.
    */
-  const close = useRef(onClose);
-  close.current = onClose;
-
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const focusable = () => Array.from(
-      dialogRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])') ?? [],
-    );
-    requestAnimationFrame(() => focusable()[0]?.focus());
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close.current();
-      if (event.key === "Tab") {
-        const elements = focusable();
-        const first = elements[0];
-        const last = elements[elements.length - 1];
-        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-        if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKeyDown);
-      /*
-       * Le focus revient au bouton qui a ouvert la fenêtre. La pop-up
-       * automatique n'a pas de déclencheur : on ne force alors rien, pour ne pas
-       * envoyer le curseur au hasard dans la page.
-       */
-      returnFocusTo?.focus();
-    };
-  }, [returnFocusTo]);
+  useModalChrome(dialogRef, onClose, returnFocusTo);
 
   return (
     <Portal>

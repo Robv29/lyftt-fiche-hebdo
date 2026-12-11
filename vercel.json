@@ -23,6 +23,14 @@
     {
       "path": "/api/maintenance/conseils-hebdo",
       "schedule": "0 9 * * 1"
+    },
+    {
+      "path": "/api/maintenance/reunion-lundi",
+      "schedule": "0 12 * * 1"
+    },
+    {
+      "path": "/api/maintenance/reunion-lundi",
+      "schedule": "0 13 * * 1"
     }
   ]
 }

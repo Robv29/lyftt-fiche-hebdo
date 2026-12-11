@@ -6,6 +6,7 @@ import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Icon } from "@/components/Icon";
 import { Portal } from "@/components/Portal";
+import { useModalChrome } from "@/components/useModalChrome";
 import { MEDIA_FORMAT_LABELS } from "@/lib/domain/types";
 import { setPublicationPublished } from "./publications/actions";
 import type { LatePublicationEntry, LatePublicationsView } from "@/lib/domain/late-publications";
@@ -75,8 +76,6 @@ import type { LatePublicationEntry, LatePublicationsView } from "@/lib/domain/la
 /** Le temps de lire « C'est à jour » avant que la fenêtre se retire. */
 const DONE_DELAY_MS = 1400;
 
-const FOCUSABLE = 'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
-
 function dayLabel(day: string): string {
   return format(new Date(`${day}T12:00:00`), "EEEE d MMMM", { locale: fr });
 }
@@ -132,27 +131,13 @@ export function LatePublicationsDialog({
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const focusable = () => Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []);
-    requestAnimationFrame(() => focusable()[0]?.focus());
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close.current();
-      if (event.key === "Tab") {
-        const elements = focusable();
-        const first = elements[0];
-        const last = elements[elements.length - 1];
-        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-        if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, []);
+  /*
+   * Verrou de défilement, Échap et piège de tabulation : le motif partagé
+   * (`useModalChrome`), que cette fenêtre portait en propre à l'identique de
+   * celle des conseils. Aucun `returnFocusTo` : la fenêtre s'ouvre d'elle-même,
+   * il n'y a aucun déclencheur où renvoyer le curseur.
+   */
+  useModalChrome(dialogRef, onClose);
 
   /*
    * Une ligne cochée disparaît, et avec elle le bouton qui portait le focus :
