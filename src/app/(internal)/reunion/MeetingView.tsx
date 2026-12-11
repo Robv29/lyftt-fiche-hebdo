@@ -6,11 +6,13 @@ import {
   meetingStep,
   meetingTotals,
   meetingTotalsLine,
+  shootingsBlockingClosure,
   weekEnd,
 } from "@/lib/domain/weekly-meeting";
 import type { MeetingWorkspace } from "@/lib/internal/weekly-meeting-read";
 import { SheetTopic } from "../fiches/SheetTopic";
 import { planningHrefForBucket } from "../fiches/planning-tab";
+import { ShootingBriefEditor } from "../shootings/ShootingBriefEditor";
 import { ClientReview } from "./ClientReview";
 import { CloseMeeting } from "./CloseMeeting";
 import { MeetingActions } from "./MeetingActions";
@@ -53,8 +55,11 @@ export function MeetingView({
   workspace: MeetingWorkspace;
   readOnly?: boolean;
 }) {
-  const { meeting, scan, reviews, team, actions, previousActions, today, closing } = workspace;
+  const { meeting, scan, reviews, team, briefs, actions, previousActions, today, closing } = workspace;
   const totals = meetingTotals(scan.facts);
+  const briefByLine = new Map(briefs.map((desk) => [desk.record.lineId, desk]));
+  // Le compte des briefs qui retiennent la clôture : la règle, pas un filtre local.
+  const briefsBlocking = shootingsBlockingClosure(scan.shootings).length;
   const owners = team.map((member) => ({ id: member.profileId, name: member.name }));
   const stepOne = meetingStep("semaine_passee");
   const stepTwo = meetingStep("sujets");
@@ -239,39 +244,82 @@ export function MeetingView({
         )}
       </section>
 
-      {/* Étape 3 — les shootings */}
+      {/*
+        Étape 3 — les shootings, et leur brief.
+        Le brief se remplit ici, dans la réunion : c'est le seul moment de la
+        semaine où toute l'équipe est là pour répondre « à quelle heure », « qui
+        ouvre », « combien de vidéos ». Le même composant qu'à la fiche du
+        shooting, replié par défaut parce qu'il y en a plusieurs.
+      */}
       <section className="section-card">
         <div className="section-card-header">
           <StepHeader step={stepThree}/>
-          <span className="badge bg-[#fff4e5] text-[#9a5708]">Brief à venir</span>
+          <span className={`badge ${briefsBlocking === 0
+            ? "bg-state-approved/10 text-state-approved"
+            : "bg-state-changes/10 text-state-changes"}`}
+          >
+            {scan.shootings.length === 0
+              ? "Aucun tournage"
+              : briefsBlocking === 0
+                ? "Briefs complets"
+                : `${briefsBlocking} brief${briefsBlocking > 1 ? "s" : ""} à finir`}
+          </span>
         </div>
         {scan.shootings.length === 0 ? (
           <p className="px-5 py-6 text-sm text-ink-faint">Aucun shooting cette semaine.</p>
         ) : (
           <ul className="divide-y divide-line">
-            {scan.shootings.map((shooting) => (
-              <li key={shooting.lineId} className="px-5 py-3">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="text-sm font-semibold">
-                    {shooting.clientName}
-                    {shooting.kindLabel && <span className="font-normal text-ink-faint"> — {shooting.kindLabel}</span>}
+            {scan.shootings.map((shooting) => {
+              const desk = briefByLine.get(shooting.lineId);
+              return (
+                <li key={shooting.lineId} className="space-y-2 px-5 py-4">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="text-sm font-semibold">
+                      <Link href={`/shootings/${shooting.lineId}`} className="hover:underline">
+                        {shooting.clientName}
+                      </Link>
+                      {shooting.kindLabel && <span className="font-normal text-ink-faint"> — {shooting.kindLabel}</span>}
+                    </p>
+                    <span className="text-[11px] text-ink-faint">
+                      {dayLabel.format(new Date(`${shooting.date}T12:00:00Z`))}
+                    </span>
+                  </div>
+                  <p className="text-xs text-ink-soft">
+                    {shooting.label}
+                    {shooting.place?.trim() && <> · {shooting.place.trim()}</>}
                   </p>
-                  <span className="text-[11px] text-ink-faint">
-                    {dayLabel.format(new Date(`${shooting.date}T12:00:00Z`))}
-                  </span>
-                </div>
-                <p className="mt-0.5 text-xs text-ink-soft">
-                  {shooting.label}
-                  {shooting.place?.trim() && <> · {shooting.place.trim()}</>}
-                </p>
-              </li>
-            ))}
+
+                  {shooting.cancelled ? (
+                    <p className="text-xs text-ink-faint">
+                      Tournage annulé : pas de brief, et il ne retient pas la clôture.
+                    </p>
+                  ) : desk ? (
+                    <ShootingBriefEditor
+                      budgetLineId={shooting.lineId}
+                      initial={desk.record.draft}
+                      context={desk.context}
+                      material={desk.material}
+                      exists={desk.record.exists}
+                      readOnly={readOnly}
+                    />
+                  ) : (
+                    /*
+                     * Le brief n'a pas pu être lu : on le dit plutôt que de
+                     * laisser croire qu'il n'y a rien à remplir — c'est
+                     * exactement l'erreur que ce lot corrige.
+                     */
+                    <p className="text-xs text-state-changes">
+                      Brief illisible pour ce tournage.{" "}
+                      <Link href={`/shootings/${shooting.lineId}`} className="font-semibold hover:underline">
+                        L’ouvrir depuis la fiche du shooting →
+                      </Link>
+                    </p>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
-        <p className="border-t border-line px-5 py-3 text-xs leading-relaxed text-ink-faint">
-          Le brief de chaque shooting se remplira ici, et un shooting sans brief complet empêchera
-          de clôturer la réunion. Cette étape ne fait aujourd’hui que lister les tournages.
-        </p>
       </section>
 
       {readOnly ? (

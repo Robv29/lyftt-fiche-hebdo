@@ -17,11 +17,13 @@ import {
   meetingClosing,
   meetingEscalatesAt,
   meetingOpensAt,
+  meetingShootingBriefLabel,
   meetingStep,
   meetingTotals,
   meetingTotalsLine,
   meetingWeek,
   reviewedWeek,
+  shootingBriefHref,
   shootingsBlockingClosure,
   subjectWeek,
   verdictCallsForAction,
@@ -78,7 +80,14 @@ function shooting(overrides: Partial<MeetingShooting> = {}): MeetingShooting {
     place: overrides.place ?? null,
     kindLabel: overrides.kindLabel ?? null,
     cancelled: overrides.cancelled ?? false,
-    briefComplete: overrides.briefComplete ?? false,
+    /*
+     * Par défaut, le brief est complet : le lot 2 a retourné la couture, et un
+     * shooting non briefé bloque désormais la clôture. Les cas qui veulent
+     * vérifier le blocage passent donc explicitement `briefComplete: false`,
+     * au lieu que tous les tests de clôture en héritent par accident.
+     */
+    briefComplete: overrides.briefComplete ?? true,
+    briefMissing: overrides.briefMissing ?? [],
   };
 }
 
@@ -167,13 +176,18 @@ describe("les deux moments du lundi", () => {
 });
 
 describe("les étapes", () => {
-  it("en déclare trois, dans l'ordre, et la troisième est à venir", () => {
+  it("en déclare trois, dans l'ordre, et les trois sont construites", () => {
     expect(MEETING_STEP_KEYS).toEqual(["semaine_passee", "sujets", "shootings"]);
     expect(MEETING_STEPS.map((step) => step.position)).toEqual([1, 2, 3]);
-    expect(meetingStep("shootings").upcoming).toBe(true);
-    // Les deux premières sont construites : rien n'y est « à venir ».
-    expect(meetingStep("semaine_passee").upcoming).toBeUndefined();
-    expect(meetingStep("sujets").upcoming).toBeUndefined();
+    /*
+     * L'étape 3 ne dit plus « à venir » : le brief s'y remplit, et l'ordre du
+     * jour envoyé à 14 h doit annoncer ce qu'on y fait réellement — sans quoi
+     * l'équipe mènerait la réunion depuis un message qui décrit l'ancien écran.
+     */
+    const shootings = meetingStep("shootings");
+    expect(shootings.says.join(" ")).toContain("brief de chaque shooting se remplit ici");
+    expect(shootings.says.join(" ")).toContain("empêche de clôturer");
+    expect(MEETING_STEPS.some((step) => step.purpose.includes("à venir"))).toBe(false);
   });
 
   it("porte l'ordre du jour, et non un simple titre", () => {
@@ -235,20 +249,54 @@ describe("la clôture", () => {
     expect(closing.blockers[0].message).toContain("déjà clôturée");
   });
 
-  it("laisse passer les shootings tant que le brief n'existe pas (lot 2)", () => {
+  it("refuse de clôturer tant qu'un shooting de la semaine n'est pas briefé", () => {
     /*
-     * La couture du lot suivant. Le propriétaire a tranché : un shooting sans
-     * brief complet bloquera la clôture. Aujourd'hui `briefComplete` vaut faux
-     * partout et la fonction renvoie une liste vide — c'est le seul endroit à
-     * remplir, et ce test devra être retourné en même temps.
+     * La couture laissée par le lot 1, retournée. Le propriétaire a tranché :
+     * « un shooting de la semaine sans brief complet BLOQUE la clôture ». Le
+     * test qui affirmait le contraire était écrit pour être retourné — le voici.
      */
-    expect(shootingsBlockingClosure([shooting({ briefComplete: false })])).toEqual([]);
-    const closing = meetingClosing({
-      status: "en_cours",
-      reviews: [],
-      shootings: [shooting({ briefComplete: false })],
+    const incomplet = shooting({
+      clientName: "Alpha",
+      date: "2026-12-17",
+      briefComplete: false,
+      briefMissing: ["Téléphone de l’interlocuteur à renseigner.", "6 thèmes attendus, 3 écrits : il en manque 3."],
     });
-    expect(closing.canClose).toBe(true);
+
+    expect(shootingsBlockingClosure([incomplet])).toHaveLength(1);
+    expect(shootingsBlockingClosure([shooting({ briefComplete: true })])).toEqual([]);
+
+    const closing = meetingClosing({ status: "en_cours", reviews: [], shootings: [incomplet] });
+    expect(closing.canClose).toBe(false);
+    expect(closing.blockers).toHaveLength(1);
+    expect(closing.blockers[0].step).toBe("shootings");
+    // Le motif nomme le tournage ET ce qui manque, pas « brief incomplet ».
+    expect(closing.blockers[0].message).toContain("Alpha du 2026-12-17");
+    expect(closing.blockers[0].message).toContain("téléphone de l’interlocuteur");
+    expect(closing.blockers[0].message).toContain("il en manque 3");
+    // Et il porte le lien vers le brief : on ne le cherche pas devant l'équipe.
+    expect(closing.blockers[0].href).toBe(shootingBriefHref("l1"));
+  });
+
+  it("ne réclame pas de brief pour un tournage annulé", () => {
+    // On ne briefe pas un shooting qui n'a pas lieu. Seule exception, et c'est
+    // un fait consigné sur la fiche, pas une appréciation.
+    const annule = shooting({ cancelled: true, briefComplete: false, briefMissing: ["Brief non ouvert."] });
+    expect(shootingsBlockingClosure([annule])).toEqual([]);
+    expect(meetingClosing({ status: "en_cours", reviews: [], shootings: [annule] }).canClose).toBe(true);
+  });
+
+  it("dit l'état du brief en une ligne, pour les mails et la clôture", () => {
+    expect(meetingShootingBriefLabel(shooting({ briefComplete: true }))).toBe("brief complet");
+    expect(meetingShootingBriefLabel(shooting({ cancelled: true, briefComplete: false })))
+      .toBe("annulé, pas de brief");
+
+    const long = meetingShootingBriefLabel(shooting({
+      briefComplete: false,
+      briefMissing: ["Un.", "Deux.", "Trois.", "Quatre.", "Cinq."],
+    }));
+    expect(long).toContain("brief incomplet : un · deux · trois");
+    // Le reste est compté, jamais tronqué en silence.
+    expect(long).toContain("et 2 autres points");
   });
 });
 
@@ -352,6 +400,30 @@ describe("l'ordre du jour envoyé à 14 h", () => {
     expect(text).toContain("https://app.test/reunion");
   });
 
+  it("dit l'état du brief de chaque shooting, et reste court", () => {
+    const text = buildMeetingAgendaText({
+      ...input,
+      shootings: [
+        shooting({ clientName: "Alpha", date: "2026-12-17", briefComplete: true }),
+        shooting({
+          lineId: "l2",
+          clientName: "Bêta",
+          date: "2026-12-18",
+          briefComplete: false,
+          briefMissing: ["Adresse complète du tournage à renseigner.", "Date de livraison attendue à renseigner."],
+        }),
+      ],
+    });
+    expect(text).toContain("Alpha — brief complet");
+    expect(text).toContain("Bêta — brief incomplet : adresse complète du tournage à renseigner");
+    /*
+     * Le mail ne recopie pas le brief : les motifs sont déjà tronqués par la
+     * règle, et la ligne d'un shooting tient sur une ligne.
+     */
+    const line = text.split("\n").find((entry) => entry.includes("Bêta"))!;
+    expect(line.length).toBeLessThan(200);
+  });
+
   it("dit l'heure dans son objet, sans marqueur d'urgence réservé aux fiches", () => {
     const subject = buildMeetingAgendaSubject(input);
     expect(subject).toContain("Réunion du lundi 14 décembre");
@@ -394,6 +466,8 @@ describe("le compte rendu de clôture", () => {
     expect(text).toContain("Alpha — Carte d'hiver");
     expect(text).toContain("Alpha");
     expect(text).toContain("Robin — charge haute jusqu'à jeudi");
+    // Les shootings du compte rendu portent l'état de leur brief.
+    expect(text).toContain("brief complet");
     expect(text).toContain("https://app.test/reunion/42");
     expect(buildMeetingMinutesSubject(input)).toContain("lundi 14 décembre");
   });

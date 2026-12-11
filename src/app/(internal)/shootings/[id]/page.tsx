@@ -7,7 +7,9 @@ import { todayInParis } from "@/lib/domain/client-lifecycle";
 import type { InvoiceStatus } from "@/lib/domain/invoicing";
 import { isShootingUnclassified } from "@/lib/domain/shooting-decision";
 import { deliveryDueOn } from "@/lib/domain/shootings";
+import { readShootingBriefDesk } from "@/lib/internal/shooting-brief-read";
 import { ShootingForm } from "./ShootingForm";
+import { ShootingBriefEditor } from "../ShootingBriefEditor";
 import { ShootingDateEditor } from "../ShootingDateEditor";
 import { UnclassifiedDot } from "../UnclassifiedDot";
 
@@ -59,6 +61,21 @@ export default async function ShootingPage({
 
   const date = line.performed_on as string;
   const today = todayInParis();
+
+  /*
+   * Le brief se lit par le même module que la réunion du lundi : une seconde
+   * lecture aurait fini par juger deux fois le même brief, et l'un des deux
+   * écrans aurait dit « complet » là où l'autre bloque la clôture. Son échec
+   * n'emporte pas la fiche — la durée et la livraison, elles, se saisissent.
+   */
+  const brief = await readShootingBriefDesk(supabase, {
+    lineId: id,
+    clientId: client.id as string,
+    date,
+  }).catch((error) => {
+    console.error("[shooting] brief illisible", error);
+    return null;
+  });
   const status = details?.cancelled ? "Annulé" : date <= today ? "Réalisé" : "À venir";
   const promised = typeof details?.delivery_days === "number"
     ? deliveryDueOn(date, details.delivery_days)
@@ -135,6 +152,33 @@ export default async function ShootingPage({
           />
         </div>
       </header>
+
+      {/*
+        Le brief, et le même composant que la réunion du lundi : c'est la
+        deuxième porte, pour un shooting ajouté en cours de semaine ou retouché
+        la veille du tournage. Déplié d'emblée ici — on vient pour ça —, replié
+        dans la réunion, où il y en a plusieurs.
+      */}
+      {brief && (
+        <section className="space-y-2">
+          <div>
+            <p className="eyebrow">Avant d’y aller</p>
+            <h2 className="mt-1 font-semibold">Le brief du tournage</h2>
+            <p className="mt-1 max-w-2xl text-xs leading-relaxed text-ink-faint">
+              Ce que le cadreur doit savoir en partant, et le PDF qu’il emporte. Un brief incomplet
+              empêche de clôturer la réunion du lundi.
+            </p>
+          </div>
+          <ShootingBriefEditor
+            budgetLineId={id}
+            initial={brief.record.draft}
+            context={brief.context}
+            material={brief.material}
+            exists={brief.record.exists}
+            defaultOpen
+          />
+        </section>
+      )}
 
       <ShootingForm
         budgetLineId={id}

@@ -5,6 +5,7 @@ import {
   MEETING_VERDICT_LABELS,
   isReportedVerdict,
   meetingClientHeadline,
+  meetingShootingBriefLabel,
   meetingTotalsLine,
   weekEnd,
   type MeetingAction,
@@ -40,7 +41,12 @@ import { weekLabel } from "./sheet-send-alert";
  * ce qui a été décidé. Il ne reprend donc pas les chiffres — ils étaient dans
  * l'ordre du jour — mais ce qui a été **tranché** : les verdicts qui ne sont
  * pas « ça roule », les actions avec leur responsable, les sujets écrits, les
- * shootings de la semaine.
+ * shootings de la semaine et l'état de leur brief.
+ *
+ * Les deux messages disent du brief la même chose que l'écran de clôture —
+ * « brief complet », ou les premiers motifs — parce qu'ils appellent la même
+ * règle. Un compte rendu qui annonce un brief complet là où la réunion refuse
+ * de clore vaut moins que pas de compte rendu du tout.
  *
  * Logique pure, sans réseau : l'objet et le corps se testent sans rien envoyer.
  */
@@ -150,10 +156,22 @@ function actionLine(action: MeetingAction): string {
   return `- ${action.title}${client}${owner}${due}`;
 }
 
+/**
+ * Un shooting de la semaine, avec l'état de son brief.
+ *
+ * L'état est **le dernier membre de la phrase**, et c'est voulu : on lit
+ * d'abord quel tournage, puis ce qui lui manque. Le texte vient de la règle
+ * (`meetingShootingBriefLabel`) — ni l'ordre du jour ni le compte rendu ne
+ * réécrivent ce qui manque à un brief, sans quoi l'e-mail et l'écran de clôture
+ * finiraient par ne plus dire la même chose.
+ *
+ * Les mails restent courts : la liste des motifs est déjà tronquée par la
+ * règle, et le lien vers la réunion mène au détail.
+ */
 function shootingLine(shooting: MeetingShooting): string {
   const place = shooting.place?.trim() ? ` — ${shooting.place.trim()}` : "";
   const kind = shooting.kindLabel ? ` — ${shooting.kindLabel}` : "";
-  return `- ${fullDay(shooting.date)} — ${shooting.clientName}${kind}${place}`;
+  return `- ${fullDay(shooting.date)} — ${shooting.clientName}${kind}${place} — ${meetingShootingBriefLabel(shooting)}`;
 }
 
 export function buildMeetingAgendaHtml(input: MeetingAgendaInput): string {
@@ -200,6 +218,9 @@ export function buildMeetingAgendaHtml(input: MeetingAgendaInput): string {
             ${input.shootings.map((shooting) => `<li>${escape(fullDay(shooting.date))} — <strong>${escape(shooting.clientName)}</strong>
               ${shooting.kindLabel ? escape(` — ${shooting.kindLabel}`) : ""}
               ${shooting.place?.trim() ? escape(` — ${shooting.place.trim()}`) : ""}
+              <span style="color:${shooting.briefComplete ? "#1f7a3d" : "#b02a1e"};">
+                ${escape(` — ${meetingShootingBriefLabel(shooting)}`)}
+              </span>
             </li>`).join("")}
           </ul>`
         : `<p style="margin:12px 0 0;font-size:13px;color:#8a8a8a;">Aucun shooting cette semaine.</p>`);

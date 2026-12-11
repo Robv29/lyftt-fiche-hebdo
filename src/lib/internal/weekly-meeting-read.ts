@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { todayInParis } from "@/lib/domain/client-lifecycle";
 import type { AppRole } from "@/lib/domain/types";
 import { scanWeeklyMeeting, type WeeklyMeetingScan } from "@/lib/metrics/weekly-meeting-scan";
+import { readShootingBriefs, type ShootingBriefDesk } from "@/lib/internal/shooting-brief-read";
 import {
   MEETING_MINUTES_ROLES,
   isMeetingActionStatus,
@@ -379,6 +380,8 @@ export interface MeetingWorkspace {
   scan: WeeklyMeetingScan;
   reviews: MeetingClientReview[];
   team: MeetingTeamLine[];
+  /** Les briefs des tournages de la semaine, remplis depuis l'étape 3. */
+  briefs: ShootingBriefDesk[];
   /** Les actions décidées dans cette réunion. */
   actions: MeetingAction[];
   /** Celles de la réunion précédente, à pointer en ouvrant. */
@@ -410,11 +413,32 @@ export async function readMeetingWorkspace(
     note: verdictByClient.get(facts.clientId)?.note ?? null,
   }));
 
+  /*
+   * Les briefs des tournages de la semaine, pour que l'étape 3 soit l'écran où
+   * on les remplit — et pas un lien vers un autre onglet. C'est la demande du
+   * propriétaire : « le brief se remplit depuis la réunion ».
+   *
+   * L'échec est rattrapé : la matière du chemin de pensée est un confort, et
+   * perdre la réunion entière parce qu'une envie client est illisible serait
+   * disproportionné. L'état de complétude, lui, vient du scan — qui, lui,
+   * échoue bruyamment.
+   */
+  const briefs = await readShootingBriefs(
+    supabase,
+    scan.shootings
+      .filter((shooting) => !shooting.cancelled)
+      .map((shooting) => ({ lineId: shooting.lineId, clientId: shooting.clientId, date: shooting.date })),
+  ).catch((error) => {
+    console.error("[réunion] briefs de shooting illisibles", error);
+    return new Map<string, ShootingBriefDesk>();
+  });
+
   return {
     meeting,
     scan,
     reviews,
     team,
+    briefs: [...briefs.values()],
     actions: actionsByMeeting.get(meeting.id) ?? [],
     previousActions: previous ? actionsByMeeting.get(previous.id) ?? [] : [],
     previousMeetingId: previous?.id ?? null,

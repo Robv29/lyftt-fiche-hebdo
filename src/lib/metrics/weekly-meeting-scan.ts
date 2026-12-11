@@ -19,6 +19,7 @@ import {
   type MeetingWeek,
 } from "@/lib/domain/weekly-meeting";
 import { sheetsToCreate, weekExpectation, type WeekExpectationRow } from "@/lib/domain/week-expectation";
+import { briefStateOf, readShootingBriefs } from "@/lib/internal/shooting-brief-read";
 import { readShootings, type ShootingClient } from "@/lib/shootings/query";
 
 /**
@@ -379,20 +380,43 @@ export async function scanWeeklyMeeting(
    * compris ceux déjà passés depuis lundi matin — une réunion de 14 h ne doit
    * pas escamoter le shooting du matin.
    */
-  const shootings: MeetingShooting[] = shootingEntries
-    .filter((entry) => entry.date >= week.weekStart && entry.date <= meetingEnd)
-    .map((entry) => ({
-      lineId: entry.lineId,
-      clientId: entry.clientId,
-      clientName: nameById.get(entry.clientId) ?? entry.clientName,
-      date: entry.date,
-      label: entry.details?.name?.trim() || entry.label,
-      place: entry.details?.place ?? null,
-      kindLabel: entry.details?.kind ? SHOOTING_KIND_LABELS[entry.details.kind] ?? null : null,
-      cancelled: entry.status === "annule",
-      // Lot 2 : le brief n'existe pas encore, aucun shooting n'est donc complet.
-      briefComplete: false,
-    }))
+  const weekShootings = shootingEntries
+    .filter((entry) => entry.date >= week.weekStart && entry.date <= meetingEnd);
+
+  /*
+   * L'état du brief de chaque tournage de la semaine, jugé par la seule règle
+   * de complétude (`shootingBriefComplete`), appelée par le module de lecture.
+   * Rien n'est recalculé ici : c'est ce qui garantit que l'écran du brief, le
+   * PDF du cadreur, l'e-mail de 14 h et le refus de clôture s'accordent sur le
+   * même « il manque le téléphone de l'interlocuteur ».
+   *
+   * Les tournages annulés en sont exclus : on ne briefe pas un shooting qui
+   * n'a pas lieu, et la clôture les laisse passer pour la même raison.
+   */
+  const briefs = await readShootingBriefs(
+    supabase,
+    weekShootings
+      .filter((entry) => entry.status !== "annule")
+      .map((entry) => ({ lineId: entry.lineId, clientId: entry.clientId, date: entry.date })),
+  );
+
+  const shootings: MeetingShooting[] = weekShootings
+    .map((entry) => {
+      const cancelled = entry.status === "annule";
+      const brief = cancelled ? { complete: true, missing: [] } : briefStateOf(briefs.get(entry.lineId));
+      return {
+        lineId: entry.lineId,
+        clientId: entry.clientId,
+        clientName: nameById.get(entry.clientId) ?? entry.clientName,
+        date: entry.date,
+        label: entry.details?.name?.trim() || entry.label,
+        place: entry.details?.place ?? null,
+        kindLabel: entry.details?.kind ? SHOOTING_KIND_LABELS[entry.details.kind] ?? null : null,
+        cancelled,
+        briefComplete: brief.complete,
+        briefMissing: brief.missing,
+      };
+    })
     .sort((first, second) => first.date.localeCompare(second.date)
       || first.clientName.localeCompare(second.clientName, "fr"));
 

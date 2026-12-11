@@ -146,6 +146,21 @@ const LYFTT_HASHTAG_PRESETS: Record<LyfttClientType, readonly string[]> = {
   ],
 };
 
+/**
+ * La typologie d'un client, lue dans son profil de marque, ou `null`.
+ *
+ * Le référentiel est ici : c'est donc ici que se décide ce qu'est une
+ * typologie valable. Rendre `null` plutôt qu'une valeur par défaut est
+ * volontaire — l'appelant sait, lui, ce qu'une typologie manquante doit
+ * entraîner chez lui (une liste de hashtags de repli n'a pas le même enjeu que
+ * la famille de brief d'un tournage).
+ */
+export function parseLyfttClientType(value: unknown): LyfttClientType | null {
+  return typeof value === "string" && (LYFTT_CLIENT_TYPE_IDS as readonly string[]).includes(value)
+    ? (value as LyfttClientType)
+    : null;
+}
+
 export function hashtagsForClientType(clientType: LyfttClientType): string[] {
   return [...LYFTT_HASHTAG_PRESETS[clientType]];
 }

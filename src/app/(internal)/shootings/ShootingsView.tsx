@@ -294,6 +294,17 @@ export function ShootingsView({
                 <Link href={`/shootings/${shooting.lineId}`} className="shrink-0 text-xs font-semibold text-accent hover:underline">
                   Ouvrir la fiche
                 </Link>
+                {/*
+                  Le brief, atteignable depuis la liste : un shooting ajouté en
+                  cours de semaine n'apparaît pas dans la réunion du lundi, et
+                  c'est pourtant lui qui part en tournage le vendredi.
+                */}
+                <Link
+                  href={`/shootings/${shooting.lineId}#brief`}
+                  className="shrink-0 text-xs font-semibold text-accent hover:underline"
+                >
+                  Brief
+                </Link>
               </li>
             ))}
           </ul>

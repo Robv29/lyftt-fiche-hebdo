@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { MeetingBlocker } from "@/lib/domain/weekly-meeting";
 import { closeMeeting } from "./actions";
@@ -11,8 +12,9 @@ import { closeMeeting } from "./actions";
  * Ce qui bloque est **dit avant le clic**, pas après : une personne qui appuie
  * sur « Clôturer » devant l'équipe et reçoit un refus cherche ensuite ce qui
  * manque dans trois blocs. Les motifs viennent de `meetingClosing`, la seule
- * règle de clôture — l'écran les affiche, il ne les recalcule pas, et le lot
- * des briefs de shooting y ajoutera les siens sans toucher à ce fichier.
+ * règle de clôture — l'écran les affiche, il ne les recalcule pas. Les briefs
+ * de shooting y ont ajouté les leurs sans que cet écran apprenne ce qu'est un
+ * brief : il affiche un motif, et suit le lien que la règle lui donne.
  *
  * Le bouton reste cliquable quand rien ne bloque, et seulement là : l'action
  * serveur revérifie de son côté, parce qu'un écran n'est pas une barrière.
@@ -48,7 +50,22 @@ export function CloseMeeting({
         {blockers.length > 0 && (
           <ul className="space-y-1 rounded-xl border border-state-changes/40 bg-state-changes/5 px-3 py-2.5">
             {blockers.map((blocker) => (
-              <li key={blocker.message} className="text-xs text-state-changes">{blocker.message}</li>
+              <li key={blocker.message} className="text-xs leading-relaxed text-state-changes">
+                {blocker.message}
+                {/*
+                  Un motif sans lien se cherche. « Brief incomplet » devant
+                  l'équipe, un lundi à 9 h, doit s'ouvrir d'un clic sur le brief
+                  concerné — c'est le domaine qui donne l'adresse, pas cet écran.
+                */}
+                {blocker.href && (
+                  <>
+                    {" "}
+                    <Link href={blocker.href} className="font-semibold underline">
+                      Ouvrir le brief
+                    </Link>
+                  </>
+                )}
+              </li>
             ))}
           </ul>
         )}

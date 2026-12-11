@@ -3,6 +3,7 @@ import { isoWeekStart } from "./deadline";
 import type { WeekAssessment } from "./history";
 import { PARIS_TIMEZONE, parisFields } from "./paris-time";
 import { isoWeekIdentity } from "./planning";
+import { briefShortfallLine } from "./shooting-brief";
 import type { AppRole } from "./types";
 
 /**
@@ -278,10 +279,10 @@ export function verdictCallsForAction(verdict: MeetingVerdict): boolean {
 /**
  * Les trois étapes de la réunion, déclarées une fois.
  *
- * C'est la couture laissée au deuxième lot : les briefs de shooting et leur
- * PDF viendront remplir l'étape `shootings`, déjà présente et marquée « à
- * venir », sans qu'aucun écran, e-mail ou règle de clôture n'ait à apprendre
- * une quatrième notion.
+ * L'étape `shootings` était la couture du premier lot ; elle est désormais
+ * remplie : le brief de chaque tournage de la semaine s'y saisit, et un brief
+ * incomplet retient la clôture. Aucune quatrième notion n'a été ajoutée — ni à
+ * l'écran, ni à l'e-mail, ni à la règle de clôture.
  *
  * `purpose` et `says` ne sont pas décoratifs : ils sont le **contenu de
  * l'ordre du jour** envoyé par e-mail à 14 h. L'équipe est dans la salle, elle
@@ -301,8 +302,6 @@ export interface MeetingStepDeclaration {
   purpose: string;
   /** Ce qu'on dit, point par point. C'est l'ordre du jour de l'e-mail. */
   says: readonly string[];
-  /** Vrai tant que l'étape n'est pas construite. Voir le lot 2. */
-  upcoming?: boolean;
 }
 
 export const MEETING_STEPS: readonly MeetingStepDeclaration[] = [
@@ -336,9 +335,10 @@ export const MEETING_STEPS: readonly MeetingStepDeclaration[] = [
     purpose: "Chaque tournage de la semaine, briefé avant d’y aller.",
     says: [
       "Client, date, lieu : les tournages qui tombent dans la semaine.",
-      "Le brief de chaque shooting se remplira ici : lieu, heure, interlocuteur, thèmes et plans à tourner.",
+      "Le brief de chaque shooting se remplit ici : heure d’arrivée, adresse et accès, interlocuteur et téléphone, contraintes, ce qu’il faut livrer.",
+      "Puis les thèmes : une liste de plans à cocher pour un lieu qui raconte, un thème écrit avec son hook pour chaque vidéo sinon. Le compte attendu est affiché, et il se tient.",
+      "Un shooting de la semaine sans brief complet empêche de clôturer la réunion. Le PDF du cadreur se télécharge d’ici.",
     ],
-    upcoming: true,
   },
 ];
 
@@ -496,11 +496,12 @@ export function isActionOverdue(action: MeetingAction, today: string): boolean {
 // ---------------------------------------------------------------------------
 
 /**
- * Un tournage qui tombe dans la semaine de la réunion.
+ * Un tournage qui tombe dans la semaine de la réunion, et l'état de son brief.
  *
- * Lecture seule dans ce lot : le brief viendra se poser ici. `briefComplete`
- * existe déjà et vaut `false` partout, pour que la règle de clôture n'ait pas
- * à changer de forme quand le lot 2 la remplira.
+ * `briefComplete` et `briefMissing` sont décidés par la seule règle de
+ * complétude (`shootingBriefComplete`, shooting-brief.ts), appelée à la lecture
+ * par le scan. Rien n'est jugé ici : cette interface rassemble, et la clôture
+ * en dessous ne fait que croiser.
  */
 export interface MeetingShooting {
   /** Identifiant de la ligne de budget : c'est elle, le shooting. */
@@ -513,26 +514,38 @@ export interface MeetingShooting {
   place: string | null;
   kindLabel: string | null;
   cancelled: boolean;
-  /** Lot 2 : un brief complet. Toujours faux aujourd'hui. */
+  /** Le brief est rempli jusqu'au bout, thèmes compris. */
   briefComplete: boolean;
+  /** Ce qui manque, en français, dans l'ordre du brief. Vide si complet. */
+  briefMissing: readonly string[];
 }
 
 /**
  * Les shootings qui bloquent la clôture.
  *
- * **C'est la couture du lot 2, et elle est déjà branchée.** Le propriétaire a
- * tranché : « un shooting de la semaine sans brief complet BLOQUE la clôture ».
- * Le brief n'existe pas encore ; cette fonction renvoie donc une liste vide, et
- * c'est le seul endroit à remplir pour que la règle entre en vigueur — ni la
- * règle de clôture, ni l'écran, ni l'action serveur n'auront à bouger.
+ * Le propriétaire a tranché : « un shooting de la semaine sans brief complet
+ * BLOQUE la clôture ». La couture laissée au premier lot est donc remplie, et
+ * elle l'est **à un seul endroit** : ni la règle de clôture, ni l'écran, ni
+ * l'action serveur n'ont bougé pour cela.
  *
- * Les tournages annulés n'en feront jamais partie : on ne briefe pas un
- * shooting qui n'a pas lieu.
+ * Les tournages annulés n'en font pas partie : on ne briefe pas un shooting qui
+ * n'a pas lieu. C'est la seule exception, et elle est un fait consigné sur la
+ * fiche du shooting, pas une appréciation.
  */
 export function shootingsBlockingClosure(shootings: readonly MeetingShooting[]): MeetingShooting[] {
-  // Lot 2 : remplacer par `=> !shooting.briefComplete`.
-  void shootings;
-  return [];
+  return shootings.filter((shooting) => !shooting.cancelled && !shooting.briefComplete);
+}
+
+/**
+ * L'état du brief d'un shooting, en une ligne.
+ *
+ * Écrit une fois pour l'e-mail d'ordre du jour, le compte rendu et la ligne de
+ * clôture : « brief complet », ou les premiers motifs. Le découpage lui-même
+ * vient de `briefShortfallLine` — ce module ne réécrit aucune phrase du brief.
+ */
+export function meetingShootingBriefLabel(shooting: MeetingShooting): string {
+  if (shooting.cancelled) return "annulé, pas de brief";
+  return briefShortfallLine(shooting.briefMissing);
 }
 
 // ---------------------------------------------------------------------------
@@ -544,6 +557,18 @@ export interface MeetingBlocker {
   step: MeetingStepKey;
   /** Ce qui manque, dit à la personne qui clôt. */
   message: string;
+  /**
+   * Où aller le corriger, quand le motif désigne une chose précise.
+   *
+   * Un motif sans lien se cherche : « brief incomplet » devant l'équipe, un
+   * lundi à 9 h, doit s'ouvrir d'un clic sur le brief concerné.
+   */
+  href?: string;
+}
+
+/** L'écran du brief d'un shooting, depuis n'importe où. */
+export function shootingBriefHref(lineId: string): string {
+  return `/shootings/${lineId}#brief`;
 }
 
 export interface MeetingClosingInput {
@@ -556,8 +581,8 @@ export interface MeetingClosingInput {
 /**
  * La réunion peut-elle être clôturée ?
  *
- * **Un seul endroit**, et c'est la demande : le lot 2 ajoutera sa condition
- * ici, et nulle part ailleurs. L'écran affiche `blockers`, l'action serveur
+ * **Un seul endroit**, et c'est la demande : la condition des briefs de
+ * shooting s'est ajoutée ici, et nulle part ailleurs. L'écran affiche `blockers`, l'action serveur
  * refuse sur `canClose`, l'e-mail de compte rendu ne part qu'après — tous
  * passent par cette fonction.
  *
@@ -568,8 +593,12 @@ export interface MeetingClosingInput {
  *    la semaine ne dit rien de plus qu'un tableau de bord, et le compte rendu
  *    part vide. Les faits sont préremplis précisément pour que poser le verdict
  *    coûte un clic.
- * 2. **Les shootings de la semaine sont briefés** — vide dans ce lot, voir
- *    `shootingsBlockingClosure`.
+ * 2. **Les shootings de la semaine sont briefés.** Un tournage sans brief
+ *    complet retient la clôture, et le motif nomme ce qui manque sur ce
+ *    tournage-là — pas « un brief est incomplet », mais l'heure d'arrivée, le
+ *    téléphone ou les trois thèmes qui restent à écrire, avec le lien pour y
+ *    aller. C'est la décision du propriétaire, et c'est le seul moment de la
+ *    semaine où toute l'équipe est là pour y répondre.
  *
  * Ce qui n'y est volontairement pas : les sujets. Un client peut légitimement
  * n'avoir aucun sujet arrêté le lundi matin — la fiche de la semaine préparée
@@ -599,7 +628,8 @@ export function meetingClosing(input: MeetingClosingInput): {
   for (const shooting of shootingsBlockingClosure(input.shootings)) {
     blockers.push({
       step: "shootings",
-      message: `Shooting ${shooting.clientName} du ${shooting.date} : brief incomplet.`,
+      message: `Shooting ${shooting.clientName} du ${shooting.date} — ${meetingShootingBriefLabel(shooting)}.`,
+      href: shootingBriefHref(shooting.lineId),
     });
   }
 

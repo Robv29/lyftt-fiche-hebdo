@@ -263,8 +263,8 @@ export async function deleteMeetingAction(actionId: string): Promise<MeetingActi
  *
  * La règle de clôture est consultée ici et nulle part ailleurs
  * (`meetingClosing`) : l'écran affiche ses `blockers`, cette action refuse sur
- * son `canClose`, et le lot suivant y ajoutera la condition des briefs de
- * shooting sans toucher à ce fichier.
+ * son `canClose`. La condition des briefs de shooting s'y est ajoutée sans que
+ * ce fichier ait à bouger — c'était la promesse de la couture du premier lot.
  *
  * L'ordre compte : on clôture **puis** on envoie. Un échec d'envoi ne doit
  * jamais faire échouer l'action métier — une réunion clôturée dont le compte

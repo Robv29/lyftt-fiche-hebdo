@@ -99,7 +99,6 @@ export function MeetingDialog({
                 <li key={step.key} className="rounded-xl bg-canvas px-3 py-2.5">
                   <p className="text-xs font-semibold">
                     {step.position}. {step.label}
-                    {step.upcoming && <span className="ml-1.5 font-normal text-ink-faint">— lecture seule pour l’instant</span>}
                   </p>
                   <p className="mt-0.5 text-xs leading-relaxed text-ink-soft">{step.purpose}</p>
                 </li>
