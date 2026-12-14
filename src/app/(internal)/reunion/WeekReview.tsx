@@ -67,21 +67,24 @@ function SplitBar({
   title,
   slices,
   empty,
+  big = false,
 }: {
   title: string;
   slices: Slice[];
   empty: string;
+  /** En réunion tenue : barre plus haute et légende plus grande. */
+  big?: boolean;
 }) {
   const total = slices.reduce((sum, slice) => sum + slice.value, 0);
 
   return (
     <div>
-      <p className="text-sm font-semibold">{title}</p>
+      <p className={`font-semibold ${big ? "text-lg" : "text-base"}`}>{title}</p>
       {total === 0 ? (
-        <p className="mt-1.5 text-xs text-ink-soft">{empty}</p>
+        <p className={`mt-1.5 text-ink-soft ${big ? "text-base" : "text-sm"}`}>{empty}</p>
       ) : (
         <>
-          <div className="meeting-split mt-2" role="img" aria-label={
+          <div className={`meeting-split mt-2.5 ${big ? "lead" : ""}`} role="img" aria-label={
             `${title} : ${slices.filter((slice) => slice.value > 0).map((slice) => `${slice.value} ${slice.label}`).join(", ")}`
           }>
             {slices.filter((slice) => slice.value > 0).map((slice) => (
@@ -92,10 +95,10 @@ function SplitBar({
               />
             ))}
           </div>
-          <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+          <ul className={`mt-2.5 flex flex-wrap gap-x-5 gap-y-1.5 ${big ? "text-base" : "text-sm"}`}>
             {slices.map((slice) => (
-              <li key={slice.label} className={`flex items-center gap-1.5 text-xs ${slice.value > 0 ? SIGNAL_SCALE[slice.level].text : "text-ink-faint"}`}>
-                <Icon name={SIGNAL_SCALE[slice.level].icon} className="h-3 w-3 shrink-0"/>
+              <li key={slice.label} className={`flex items-center gap-1.5 ${slice.value > 0 ? SIGNAL_SCALE[slice.level].text : "text-ink-soft"}`}>
+                <Icon name={SIGNAL_SCALE[slice.level].icon} className={`shrink-0 ${big ? "h-4 w-4" : "h-3.5 w-3.5"}`}/>
                 <span className="font-semibold">{slice.value}</span> {slice.label}
               </li>
             ))}
@@ -127,18 +130,19 @@ function responseLine(response: TicketSlaSummary): { level: SignalLevel; text: s
  * qu'on en fait. La consigne est absente quand il n'y a rien à décider, au lieu
  * d'être remplie par une phrase de politesse qui apprendrait à ne plus la lire.
  */
-function Reading({ card, review, response }: {
+function Reading({ card, review, response, big = false }: {
   card: ReviewCardKey;
   review: MeetingReviewStats;
   response: TicketSlaSummary;
+  big?: boolean;
 }) {
   const { reading, todo } = reviewCardReading(card, { review, response });
   return (
-    <div className="mt-3 border-t border-line pt-2.5">
-      <p className="text-sm leading-relaxed text-ink-soft">{reading}</p>
+    <div className="mt-3.5 border-t border-line pt-3">
+      <p className={`leading-relaxed text-ink-soft ${big ? "text-lg" : "text-base"}`}>{reading}</p>
       {todo !== "" && (
-        <p className="mt-1.5 flex items-start gap-1.5 text-sm font-semibold leading-relaxed">
-          <Icon name="arrow" className="mt-0.5 h-3.5 w-3.5 shrink-0"/>
+        <p className={`mt-2 flex items-start gap-2 font-semibold leading-relaxed ${big ? "text-lg" : "text-base"}`}>
+          <Icon name="arrow" className={`mt-0.5 shrink-0 ${big ? "h-5 w-5" : "h-4 w-4"}`}/>
           <span>{todo}</span>
         </p>
       )}
@@ -159,7 +163,19 @@ export function WeekReview({
   const answer = responseLine(response);
   const sheetsTotal = review.sheetsOnTime + review.sheetsLate + review.sheetsMissing;
   const cards = focus === null ? REVIEW_CARD_ORDER : [focus];
-  const reading = (card: ReviewCardKey) => <Reading card={card} review={review} response={response}/>;
+  /*
+   * Une seule mesure de taille pour toute la surface.
+   *
+   * Le propriétaire a dit ces mesures « pas assez lisibles » : tout y était en
+   * douze pixels, légendes, motifs, noms et comptes, y compris projeté sur un
+   * mur. Le plancher est désormais quatorze, et seize en réunion tenue.
+   */
+  const big = focus !== null;
+  const bodyText = big ? "text-base" : "text-sm";
+  const sideText = big ? "text-base" : "text-sm";
+  const reading = (card: ReviewCardKey) => (
+    <Reading card={card} review={review} response={response} big={focus !== null}/>
+  );
   const { satisfaction } = review;
 
   const panel = (card: ReviewCardKey, level: SignalLevel, body: React.ReactNode, wide = false) => (
@@ -188,7 +204,7 @@ export function WeekReview({
                 {SIGNAL_SCALE[answer.level].word}
               </span>
             </p>
-            <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-soft">
+            <ul className={`mt-2.5 flex flex-wrap gap-x-5 gap-y-1.5 text-ink-soft ${bodyText}`}>
               <li><span className="font-semibold">{response.onTime}</span> dans les temps</li>
               <li><span className="font-semibold">{response.late}</span> en dépassement</li>
               <li><span className="font-semibold">{response.running}</span> compteur en cours</li>
@@ -203,14 +219,14 @@ export function WeekReview({
           <>
             <p className="eyebrow">Ce qui revient d’une semaine sur l’autre</p>
             {review.repeats.length === 0 ? (
-              <p className="mt-1.5 flex items-start gap-1.5 text-sm leading-relaxed text-state-approved">
+              <p className={`mt-1.5 flex items-start gap-1.5 leading-relaxed ${SIGNAL_SCALE.ok.text} ${bodyText}`}>
                 <Icon name="check" className="mt-0.5 h-4 w-4 shrink-0"/>
                 Aucun motif ne se répète chez un même client.
               </p>
             ) : (
               <ul className="mt-2 space-y-1.5">
                 {review.repeats.map((entry) => (
-                  <li key={entry.clientName} className="text-sm leading-relaxed">
+                  <li key={entry.clientName} className={`leading-relaxed ${bodyText}`}>
                     <span className="font-semibold">{entry.clientName}</span>
                     <span className="text-ink-soft">
                       {" — "}
@@ -234,6 +250,7 @@ export function WeekReview({
               { label: "parties en retard", value: review.sheetsLate, level: "watch" },
               { label: "jamais envoyées", value: review.sheetsMissing, level: "alert" },
             ]}
+            big={big}
           />
         ));
 
@@ -249,6 +266,7 @@ export function WeekReview({
               { label: "non confirmées de notre côté", value: review.publicationsUnconfirmed, level: "alert" },
               { label: "prévues sur une fiche jamais partie", value: review.publicationsNotSent, level: "alert" },
             ]}
+            big={big}
           />
         ));
 
@@ -257,13 +275,13 @@ export function WeekReview({
         return panel(card, "neutral", (
           <>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className="text-sm font-semibold">Retours clients par motif</p>
-              <p className="text-xs text-ink-faint">
+              <p className={`font-semibold ${big ? "text-lg" : "text-base"}`}>Retours clients par motif</p>
+              <p className={`text-ink-soft ${sideText}`}>
                 {review.correctionsTotal} sur la semaine passée · {review.motifWeeks} semaines lues
               </p>
             </div>
             {review.motifs.length === 0 ? (
-              <p className="mt-1.5 text-xs text-ink-soft">
+              <p className={`mt-1.5 text-ink-soft ${bodyText}`}>
                 Aucune correction sur les {review.motifWeeks} dernières semaines.
               </p>
             ) : (
@@ -273,16 +291,16 @@ export function WeekReview({
                   const level = motif.before > 0 && motif.now > 0 ? "alert" : "watch";
                   return (
                     <li key={motif.label} className="meeting-pair">
-                      <span className="truncate text-xs font-semibold" title={motif.label}>{motif.label}</span>
+                      <span className={`font-semibold ${big ? "text-base" : "text-sm"}`} title={motif.label}>{motif.label}</span>
                       <span className="space-y-1">
-                        <span className={`meeting-bar block ${SIGNAL_SCALE[level].track}`}>
+                        <span className={`meeting-bar block ${big ? "lead" : ""} ${SIGNAL_SCALE[level].track}`}>
                           <i className={SIGNAL_SCALE[level].bar} style={{ transform: `scaleX(${motif.now / top})` }}/>
                         </span>
                         <span className={`meeting-bar faint block ${SIGNAL_SCALE.neutral.track}`}>
                           <i className={SIGNAL_SCALE.neutral.bar} style={{ transform: `scaleX(${motif.before / top})` }}/>
                         </span>
                       </span>
-                      <span className="whitespace-nowrap text-xs text-ink-soft">
+                      <span className={`whitespace-nowrap text-ink-soft ${sideText}`}>
                         <span className={`font-semibold ${SIGNAL_SCALE[level].text}`}>{motif.now}</span>
                         {" "}après {motif.before}
                       </span>
@@ -291,7 +309,7 @@ export function WeekReview({
                 })}
               </ul>
             )}
-            <p className="mt-2 text-xs text-ink-faint">
+            <p className={`mt-2.5 text-ink-soft ${sideText}`}>
               Barre pleine : la semaine passée. Barre grise : celle d’avant.
             </p>
           </>
@@ -301,9 +319,9 @@ export function WeekReview({
       case "charge":
         return panel(card, "neutral", (
           <>
-            <p className="text-sm font-semibold">Charge par personne — commandes dues la semaine passée et actions ouvertes</p>
+            <p className={`font-semibold ${big ? "text-lg" : "text-base"}`}>Charge par personne — commandes dues la semaine passée et actions ouvertes</p>
             {review.load.length === 0 ? (
-              <p className="mt-1.5 text-xs text-ink-soft">
+              <p className={`mt-1.5 text-ink-soft ${bodyText}`}>
                 Aucune commande de production due la semaine passée, aucune action ouverte.
               </p>
             ) : (
@@ -314,11 +332,11 @@ export function WeekReview({
                   const level = countSignal(person.overdue + person.overdueActions + person.late, 1);
                   return (
                     <li key={person.key ?? "non-renseigne"} className="meeting-pair">
-                      <span className="truncate text-xs font-semibold">{person.name}</span>
-                      <span className={`meeting-bar block ${SIGNAL_SCALE[level].track}`}>
+                      <span className={`font-semibold ${big ? "text-base" : "text-sm"}`}>{person.name}</span>
+                      <span className={`meeting-bar block ${big ? "lead" : ""} ${SIGNAL_SCALE[level].track}`}>
                         <i className={SIGNAL_SCALE[level].bar} style={{ transform: `scaleX(${total / top})` }}/>
                       </span>
-                      <span className="whitespace-nowrap text-xs text-ink-soft">
+                      <span className={`whitespace-nowrap text-ink-soft ${sideText}`}>
                         {person.orders > 0 && <>{person.orders} commande{person.orders > 1 ? "s" : ""} </>}
                         {person.openActions > 0 && <>· {person.openActions} action{person.openActions > 1 ? "s" : ""} </>}
                         {person.late > 0 && (
@@ -373,7 +391,7 @@ export function WeekReview({
                 * une satisfaction de 100 % sur une réponse ne dit rien, et
                 * l'éloigner du chiffre revient à ne pas le dire.
                 */}
-              <span className="text-sm text-ink-soft">
+              <span className={`text-ink-soft ${big ? "text-lg" : "text-base"}`}>
                 {satisfaction.answers} réponse{satisfaction.answers > 1 ? "s" : ""} sur {satisfaction.eligible} fiche{satisfaction.eligible > 1 ? "s" : ""} validée{satisfaction.eligible > 1 ? "s" : ""}
                 {satisfaction.responseRate !== null && ` · ${satisfaction.responseRate} % de réponse`}
               </span>
@@ -381,7 +399,7 @@ export function WeekReview({
             {satisfaction.unhappyClients.length > 0 && (
               <ul className="mt-2.5 space-y-1.5">
                 {satisfaction.unhappyClients.map((entry) => (
-                  <li key={entry.clientName} className="text-sm leading-relaxed">
+                  <li key={entry.clientName} className={`leading-relaxed ${bodyText}`}>
                     <span className={`font-semibold ${SIGNAL_SCALE.alert.text}`}>{entry.clientName}</span>
                     {/*
                       * Le mot du client, pas son pourcentage : la note plancher

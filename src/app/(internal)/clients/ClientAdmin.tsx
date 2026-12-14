@@ -190,6 +190,14 @@ export function ClientAdmin({
     });
   };
 
+  /*
+   * Les dossiers incomplets, lus dans la liste déjà rendue : aucune requête de
+   * plus, et aucune chance que l'encart et les cartes ne disent pas la même
+   * chose. Les clients archivés en sont exclus — une fiche qu'on ne produit
+   * plus n'a rien à compléter.
+   */
+  const incomplete = clients.filter((client) => client.isActive && client.dossierGaps.length > 0);
+
   return (
     <div className="space-y-5">
       {feedback?.message && (
@@ -212,6 +220,44 @@ export function ClientAdmin({
           </button>
         )}
       </div>
+
+      {/*
+        L'encart qui explique le point rouge du menu.
+        *
+        * Le point seul ne disait pas de quoi il parlait : on voyait une
+        * pastille sur « Clients » sans savoir quel dossier la déclenche ni ce
+        * qu'il lui manque. Ici, les dossiers sont nommés, ce qui manque est
+        * écrit, et chaque ligne ouvre la fiche — c'est le même compte que la
+        * pastille, lu depuis les mêmes champs, donc les deux ne peuvent pas se
+        * contredire.
+        */}
+      {!showForm && incomplete.length > 0 && (
+        <section className={`rounded-2xl border px-4 py-3.5 ${SIGNAL_SCALE.alert.panel}`}>
+          <p className="flex flex-wrap items-center gap-2">
+            <Icon name={SIGNAL_SCALE.alert.icon} className={`h-4 w-4 shrink-0 ${SIGNAL_SCALE.alert.text}`}/>
+            <span className={`font-semibold ${SIGNAL_SCALE.alert.text}`}>
+              {incomplete.length} fiche{incomplete.length > 1 ? "s" : ""} à compléter
+            </span>
+            <span className="text-sm text-ink-soft">
+              — c’est ce que signale le point rouge sur « Clients » dans le menu.
+            </span>
+          </p>
+          <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">
+            Ces clients ont été ajoutés en vitesse, souvent pendant la réunion, avec le strict minimum.
+            Tant que leur fiche n’est pas remplie, ils n’ont ni planning, ni messages clients, ni quantités proposées au tournage.
+          </p>
+          <ul className="mt-2.5 space-y-1.5">
+            {incomplete.map((client) => (
+              <li key={client.id} className="text-sm leading-relaxed">
+                <Link href={`/clients/${client.id}`} className="font-semibold underline-offset-2 hover:underline">
+                  {client.name}
+                </Link>
+                <span className="text-ink-soft"> — {clientDossierLine(client.dossierGaps).replace("Fiche à compléter : il manque ", "il manque ")}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {!showForm && clients.length > 0 && <div className="relative max-w-lg"><Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint"/><label className="sr-only" htmlFor="client-search">Rechercher un client</label><input id="client-search" type="search" className="field bg-white pl-10" placeholder="Rechercher un client, un contact ou un responsable…" value={query} onChange={(event)=>setQuery(event.target.value)}/></div>}
 

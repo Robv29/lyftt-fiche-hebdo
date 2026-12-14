@@ -58,8 +58,8 @@ export const SIGNAL_SCALE: Record<SignalLevel, SignalStyle> = {
   ok: {
     word: "ça tient",
     icon: "check",
-    badge: "bg-state-approved/10 text-state-approved",
-    text: "text-state-approved",
+    badge: "bg-state-approved/10 text-state-approved-ink",
+    text: "text-state-approved-ink",
     panel: "border-state-approved/40 bg-state-approved/5",
     bar: "bg-state-approved",
     track: "bg-state-approved/15",
@@ -67,8 +67,8 @@ export const SIGNAL_SCALE: Record<SignalLevel, SignalStyle> = {
   watch: {
     word: "à surveiller",
     icon: "clock",
-    badge: "bg-state-progress/10 text-state-progress",
-    text: "text-state-progress",
+    badge: "bg-state-progress/10 text-state-progress-ink",
+    text: "text-state-progress-ink",
     panel: "border-state-progress/40 bg-state-progress/5",
     bar: "bg-state-progress",
     track: "bg-state-progress/15",
@@ -76,8 +76,8 @@ export const SIGNAL_SCALE: Record<SignalLevel, SignalStyle> = {
   alert: {
     word: "à traiter",
     icon: "warning",
-    badge: "bg-state-changes/10 text-state-changes",
-    text: "text-state-changes",
+    badge: "bg-state-changes/10 text-state-changes-ink",
+    text: "text-state-changes-ink",
     panel: "border-state-changes/40 bg-state-changes/5",
     bar: "bg-state-changes",
     track: "bg-state-changes/15",

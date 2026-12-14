@@ -364,9 +364,11 @@
 .meeting-bar.faint>i { opacity:.55; }
 /* Une barre à plusieurs parts : chaque part porte sa largeur, pas une échelle. */
 .meeting-split { display:flex; height:15px; overflow:hidden; border-radius:99px; background:#e8edf4; }
+/* En réunion tenue, la barre se lit depuis le fond de la salle. */
+.meeting-split.lead { height:22px; }
 .meeting-split>i { display:block; height:100%; transition:width 320ms var(--ease-out); }
 /* Une ligne « libellé · barre · chiffre », qui tient sur un téléphone. */
-.meeting-pair { display:grid; grid-template-columns:minmax(84px,150px) minmax(0,1fr) auto; align-items:center; gap:10px; }
+.meeting-pair { display:grid; grid-template-columns:minmax(110px,170px) minmax(0,1fr) auto; align-items:center; gap:12px; }
 @media (max-width: 560px) {
   .meeting-pair { grid-template-columns:minmax(0,1fr) auto; }
   .meeting-pair>:nth-child(2) { grid-column:1 / -1; order:3; }
