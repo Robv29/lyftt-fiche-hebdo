@@ -34,12 +34,15 @@ export function TeamNotes({
   team,
   load,
   readOnly = false,
+  large = false,
 }: {
   meetingId: string;
   team: readonly { profileId: string; name: string; role: AppRole; note: string | null }[];
   /** La charge mesurée, par personne : affichée à côté du nom. */
   load: readonly MeetingPersonLoad[];
   readOnly?: boolean;
+  /** Projeté sur un mur : on monte les tailles, sans changer le formulaire. */
+  large?: boolean;
 }) {
   const byProfile = new Map(load.map((person) => [person.key, person]));
   return (
@@ -51,6 +54,7 @@ export function TeamNotes({
           member={member}
           load={byProfile.get(member.profileId) ?? null}
           readOnly={readOnly}
+          large={large}
         />
       ))}
     </ul>
@@ -92,11 +96,13 @@ function TeamLine({
   member,
   load,
   readOnly,
+  large = false,
 }: {
   meetingId: string;
   member: { profileId: string; name: string; role: AppRole; note: string | null };
   load: MeetingPersonLoad | null;
   readOnly: boolean;
+  large?: boolean;
 }) {
   const [note, setNote] = useState(member.note ?? "");
   const [saved, setSaved] = useState(member.note ?? "");
@@ -104,9 +110,9 @@ function TeamLine({
   const [pending, startTransition] = useTransition();
 
   return (
-    <li className="px-5 py-3">
+    <li className={large ? "py-3" : "px-5 py-3"}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-sm font-semibold">{member.name}</p>
+        <p className={`font-semibold ${large ? "text-lg sm:text-xl" : "text-sm"}`}>{member.name}</p>
         <span className="text-xs text-ink-faint">{appRoleLabel(member.role)}</span>
       </div>
       <LoadLine load={load}/>
@@ -122,7 +128,7 @@ function TeamLine({
             aria-label={`Note sur ${member.name}`}
             rows={2}
             maxLength={1000}
-            className="field mt-1.5 text-sm"
+            className={`field mt-1.5 ${large ? "text-base" : "text-sm"}`}
             placeholder="Ce que les chiffres ne disent pas : ce qui a bloqué, ce qu’il faut lui enlever."
             value={note}
             onChange={(event) => setNote(event.target.value)}

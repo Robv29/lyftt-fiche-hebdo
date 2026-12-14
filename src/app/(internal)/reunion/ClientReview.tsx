@@ -53,11 +53,20 @@ export function ClientReview({
   review,
   team,
   readOnly = false,
+  large = false,
 }: {
   meetingId: string;
   review: MeetingClientReview;
   team: readonly { id: string; name: string }[];
   readOnly?: boolean;
+  /**
+   * Seul dossier à l'écran, projeté sur un mur : on monte les tailles.
+   *
+   * Une propriété, et non un second composant : deux revues client auraient
+   * fini par ne pas proposer les mêmes verdicts selon la porte d'entrée, et
+   * c'est la ligne de conduite de ce dossier depuis le premier jour.
+   */
+  large?: boolean;
 }) {
   const live = useMeetingLive();
   const [verdict, setVerdict] = useState<MeetingVerdict | null>(review.verdict);
@@ -80,7 +89,14 @@ export function ClientReview({
         live?.reportVerdict(review.clientId, true);
         setFeedback({ ok: true, message: "Enregistré." });
       } else {
-        setFeedback({ ok: false, message: result.message ?? "Enregistrement impossible." });
+        const message = result.message ?? "Enregistrement impossible.";
+        setFeedback({ ok: false, message });
+        /*
+         * En plein écran, tourner la page démonte cette carte : le message
+         * ci-dessus ne s'afficherait jamais. On le remonte donc là où il
+         * survivra au changement de dossier.
+         */
+        live?.reportFailure(`${review.clientName} : ${message}`);
       }
     });
   };
@@ -93,19 +109,19 @@ export function ClientReview({
   const repeats = repeatedClientCorrections(review);
 
   return (
-    <li className="px-5 py-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <li className={large ? "py-2" : "px-5 py-4"}>
+      <div className={`flex flex-wrap items-start justify-between ${large ? "gap-4" : "gap-3"}`}>
         <div className="min-w-0">
-          <p className="text-sm font-semibold">{review.clientName}</p>
-          <p className="mt-1 text-sm leading-relaxed text-ink-soft">{headline}</p>
+          <p className={`font-semibold ${large ? "text-2xl sm:text-3xl" : "text-sm"}`}>{review.clientName}</p>
+          <p className={`mt-1 leading-relaxed text-ink-soft ${large ? "text-base sm:text-lg" : "text-sm"}`}>{headline}</p>
 
           {/*
             Ce qui revient chez ce client, à côté de son nom : c'est là que le
             verdict se décide, pas trois cartes plus haut.
           */}
           {repeats.length > 0 && (
-            <p className={`mt-1.5 flex items-start gap-1.5 text-sm leading-relaxed ${SIGNAL_SCALE.alert.text}`}>
-              <Icon name="warning" className="mt-0.5 h-4 w-4 shrink-0"/>
+            <p className={`mt-1.5 flex items-start gap-1.5 leading-relaxed ${large ? "text-base sm:text-lg" : "text-sm"} ${SIGNAL_SCALE.alert.text}`}>
+              <Icon name="warning" className={`mt-0.5 shrink-0 ${large ? "h-5 w-5" : "h-4 w-4"}`}/>
               <span>
                 Déjà la semaine d’avant :{" "}
                 {repeats.map((repeat) => `${repeat.label} ×${repeat.now} après ×${repeat.before}`).join(", ")}.
@@ -116,7 +132,7 @@ export function ClientReview({
           {motifs.length > 0 && (
             <ul className="mt-1.5 space-y-0.5">
               {motifs.map((entry) => (
-                <li key={`${entry.side}-${entry.motif}`} className="text-xs text-ink-soft">
+                <li key={`${entry.side}-${entry.motif}`} className={`text-ink-soft ${large ? "text-sm sm:text-base" : "text-xs"}`}>
                   <span className="font-semibold">{entry.side} :</span> {entry.motif}
                 </li>
               ))}
@@ -143,15 +159,15 @@ export function ClientReview({
                   disabled={pending}
                   aria-pressed={chosen}
                   className={`badge gap-1 transition-transform active:scale-95 ${
-                    chosen ? `${style.bar} text-white` : `${style.track} text-ink`
-                  }`}
+                    large ? "min-h-11 px-4 text-sm sm:text-base" : ""
+                  } ${chosen ? `${style.bar} text-white` : `${style.track} text-ink`}`}
                   onClick={() => {
                     setVerdict(candidate);
                     if (verdictCallsForAction(candidate)) setActionOpen(true);
                     save(candidate, note);
                   }}
                 >
-                  <Icon name={style.icon} className="h-3 w-3"/>
+                  <Icon name={style.icon} className={large ? "h-4 w-4" : "h-3 w-3"}/>
                   {MEETING_VERDICT_LABELS[candidate]}
                 </button>
               );
@@ -167,9 +183,9 @@ export function ClientReview({
               <label className="label" htmlFor={`note-${review.clientId}`}>Une phrase, si elle sert</label>
               <textarea
                 id={`note-${review.clientId}`}
-                rows={2}
+                rows={large ? 3 : 2}
                 maxLength={500}
-                className="field text-sm"
+                className={`field ${large ? "text-base" : "text-sm"}`}
                 placeholder="Ex. deux corrections de texte de suite : on resserre la relecture avant envoi."
                 value={note}
                 onChange={(event) => setNote(event.target.value)}

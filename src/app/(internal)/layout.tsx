@@ -486,6 +486,16 @@ export default async function InternalLayout({
         à la fois : chacune sauvegarde puis restaure `document.body.style.overflow`,
         donc la seconde capturerait la valeur déjà passée à `"hidden"` et la
         restaurerait en sortant — la page resterait **non défilable**.
+
+        **Au-dessus des trois : la réunion tenue en plein écran.** Elle s'ouvre
+        d'un clic depuis `/reunion`, donc depuis une *page* — or cette mise en
+        page n'est pas re-rendue lors d'une navigation côté client, et aucune
+        propriété ne peut donc prévenir ces trois îles. L'arbitrage passe par un
+        verrou hors de React (`components/modalFloor.ts`) : la surface prend la
+        parole en s'ouvrant, et les trois pop-ups ci-dessous se taisent tant
+        qu'elle l'a. Rien n'est perdu — chacune revient au chargement suivant,
+        c'est déjà sa règle. Inviter à ouvrir la réunion par-dessus la réunion en
+        cours n'aurait aucun sens, et laisserait en prime la page non défilable.
       */}
       {meetingPopup ? <MeetingPopup view={meetingPopup}/> : null}
       {weeklyAdvice && !weeklyAdvice.seen && !meetingPopup ? <WeeklyAdvicePopup advice={weeklyAdvice}/> : null}

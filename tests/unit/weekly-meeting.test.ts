@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  meetingClosingLabel,
+  type MeetingBlocker,
   MEETING_ESCALATION_HOUR,
   MEETING_HOUR,
   MEETING_MINUTES_ROLES,
@@ -714,5 +716,23 @@ describe("les chiffres qui servent à décider", () => {
   it("ne cite aucun montant, et n'importe aucune mesure du tableau de bord", () => {
     const serialized = JSON.stringify(stats());
     expect(serialized).not.toMatch(/€|euro|budget|satisfaction|health/i);
+  });
+});
+
+describe("meetingClosingLabel", () => {
+  it("dit l'état de la clôture, avec le bon accord", () => {
+    const base = { steps: [], percentage: 0, canClose: false, blockers: [] as MeetingBlocker[] };
+    expect(meetingClosingLabel({ ...base, canClose: true })).toBe("Clôture possible");
+    expect(meetingClosingLabel({
+      ...base,
+      blockers: [{ step: "shootings", message: "Shooting Alpha — brief incomplet" }],
+    })).toBe("1 point retient la clôture");
+    expect(meetingClosingLabel({
+      ...base,
+      blockers: [
+        { step: "shootings", message: "Shooting Alpha — brief incomplet" },
+        { step: "shootings", message: "Shooting Beta — brief incomplet" },
+      ],
+    })).toBe("2 points retiennent la clôture");
   });
 });

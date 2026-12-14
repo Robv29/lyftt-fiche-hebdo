@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useModalFloorTaken } from "@/components/modalFloor";
 import type { MeetingAlertView } from "@/lib/internal/weekly-meeting-read";
 import { MeetingDialog } from "./MeetingDialog";
 
@@ -42,6 +43,12 @@ import { MeetingDialog } from "./MeetingDialog";
 const MAX_ARMED_DELAY_MS = 12 * 60 * 60 * 1000;
 
 export function MeetingPopup({ view }: { view: MeetingAlertView }) {
+  /*
+   * La réunion tenue en plein écran passe devant : inviter à ouvrir la réunion
+   * par-dessus la réunion en cours n'aurait aucun sens, et deux fenêtres de ce
+   * motif laisseraient la page non défilable.
+   */
+  const floorTaken = useModalFloorTaken();
   const opensAtMs = new Date(view.opensAt).getTime();
   const escalatesAtMs = new Date(view.escalatesAt).getTime();
 
@@ -78,7 +85,22 @@ export function MeetingPopup({ view }: { view: MeetingAlertView }) {
     return () => window.clearTimeout(timer);
   }, [escalatesAtMs]);
 
-  if (!open || dismissed) return null;
+
+  /*
+   * Réunion tenue en plein écran : on ne se contente pas de disparaître, on
+   * renonce **pour ce chargement**.
+   *
+   * Se contenter de ne rien rendre laissait l'état ouvert : à la seconde où
+   * l'animateur quitte le plein écran, la fenêtre lui sautait à la figure
+   * par-dessus la vue d'ensemble. Elle reviendra au chargement suivant, ce qui
+   * est déjà sa règle.
+   */
+  const [yieldedToMeeting, setYieldedToMeeting] = useState(false);
+  useEffect(() => {
+    if (floorTaken) setYieldedToMeeting(true);
+  }, [floorTaken]);
+
+  if (!open || dismissed || floorTaken || yieldedToMeeting) return null;
 
   return (
     <MeetingDialog

@@ -1,23 +1,20 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Icon } from "@/components/Icon";
-import { SIGNAL_SCALE } from "@/lib/domain/meeting-signal";
-import { canEditSheetTopic } from "@/lib/domain/sheet-status";
+import { splitMeetingClients } from "@/lib/domain/meeting-run";
 import {
   MEETING_STATUS_LABELS,
-  meetingClientWeight,
   meetingStep,
-  shootingBriefHref,
   weekEnd,
 } from "@/lib/domain/weekly-meeting";
 import type { MeetingWorkspace } from "@/lib/internal/weekly-meeting-read";
 import { ClientReview } from "./ClientReview";
 import { CloseMeeting } from "./CloseMeeting";
+import { HoldMeeting } from "./MeetingImmersion";
 import { MeetingActions } from "./MeetingActions";
 import { MeetingLiveProvider } from "./MeetingLive";
 import { MeetingRail } from "./MeetingRail";
-import { MeetingTopic } from "./MeetingTopic";
-import { ShootingPanel, ShootingStepBadge } from "./ShootingStep";
+import { MeetingSubjectLine } from "./MeetingSubjectLine";
+import { ShootingLine, ShootingStepBadge } from "./ShootingStep";
 import { TeamNotes } from "./TeamNotes";
 import { WeekReview } from "./WeekReview";
 
@@ -57,9 +54,6 @@ import { WeekReview } from "./WeekReview";
  * satisfaction, les indicateurs financiers. Ils vivent dans `/indicateurs`.
  */
 
-const dayLabel = new Intl.DateTimeFormat("fr-FR", {
-  weekday: "long", day: "numeric", month: "long", timeZone: "UTC",
-});
 const shortDay = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
 
 /**
@@ -113,16 +107,25 @@ export function MeetingView({
    *
    * Trente-sept lignes à l'étape 1, dont vingt-deux sans aucune fiche la
    * semaine passée : la liste complète enterrait les trois dossiers qui
-   * demandaient une décision. Le tri par urgence existait déjà, mais rien ne
-   * le disait et rien n'en profitait. Les lignes sans poids restent
-   * atteignables — un repli, pas une troncature — et la section dit combien.
+   * demandaient une décision. Les lignes sans poids restent atteignables — un
+   * repli, pas une troncature — et la section dit combien.
+   *
+   * Le partage est une règle du domaine (`splitMeetingClients`) depuis que la
+   * réunion se tient aussi en plein écran : les dossiers y défilent un par un,
+   * et deux ordres de passage selon l'écran auraient été deux réunions.
    */
-  const pressing = reviews.filter((line) => meetingClientWeight(line) > 0 || line.verdict !== null);
-  const pressingIds = new Set(pressing.map((line) => line.clientId));
-  const quiet = reviews.filter((line) => !pressingIds.has(line.clientId));
+  const { pressing, quiet } = splitMeetingClients(reviews);
 
   const body = (
     <div className="space-y-6">
+      {/*
+        La réunion se tient en plein écran, et cet onglet reste la vue
+        d'ensemble : on y voit tout, on y revient après coup. Le bouton n'est
+        pas proposé sur une réunion relue en lecture seule — il n'y aurait rien
+        à y enregistrer.
+      */}
+      {!readOnly && <HoldMeeting workspace={workspace}/>}
+
       <MeetingRail progress={progress} readOnly={readOnly}/>
 
       {/*
@@ -249,46 +252,12 @@ export function MeetingView({
           <ul className="divide-y divide-line">
             {scan.subjects.map((subject) => (
               <li key={subject.clientId} className="px-5 py-4">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="text-sm font-semibold">{subject.clientName}</p>
-                  <span className="text-xs text-ink-faint">{subject.formatLabels.join(" · ")}</span>
-                </div>
-
-                {/*
-                  Les envies du client, à côté du champ et pas ailleurs : elles
-                  ont été recueillies sur son lien de validation pour ce moment
-                  précis. Les lire après avoir écrit le sujet n'aurait servi à
-                  rien.
-                */}
-                {subject.wishes.length > 0 && (
-                  <ul className="mt-2 space-y-1 rounded-xl bg-[#f8fbff] px-3 py-2">
-                    {subject.wishes.map((wish) => (
-                      <li key={wish.id} className="text-sm leading-relaxed text-[#0b5e9f]">
-                        <Icon name="spark" className="mr-1 inline h-3.5 w-3.5 align-[-2px]"/>
-                        <span className="font-semibold">Envie du client :</span> {wish.description}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-
-                <div className="mt-2">
-                  {/*
-                    Un seul champ, deux destinations, et c'est la règle qui
-                    tranche (`meetingTopicState`). Le cul-de-sac « la fiche
-                    reste à créer → allez au planning » a disparu : c'était le
-                    cas de tous les clients lundi prochain.
-                  */}
-                  <MeetingTopic
-                    meetingId={meeting.id}
-                    clientId={subject.clientId}
-                    isoWeek={scan.prepared.isoWeek}
-                    sheetId={subject.sheetId}
-                    sheetTopic={subject.topic}
-                    sheetEditable={canEditSheetTopic(subject.sheetStatus ?? "draft")}
-                    meetingTopic={subject.meetingTopic}
-                    readOnly={readOnly}
-                  />
-                </div>
+                <MeetingSubjectLine
+                  meetingId={meeting.id}
+                  subject={subject}
+                  isoWeek={scan.prepared.isoWeek}
+                  readOnly={readOnly}
+                />
               </li>
             ))}
           </ul>
@@ -308,54 +277,15 @@ export function MeetingView({
           <p className="px-5 py-6 text-sm text-ink-faint">Aucun shooting cette semaine.</p>
         ) : (
           <ul className="divide-y divide-line">
-            {scan.shootings.map((shooting) => {
-              const desk = briefByLine.get(shooting.lineId);
-              return (
-                <li key={shooting.lineId} className="space-y-2 px-5 py-4">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <p className="text-sm font-semibold">
-                      {shooting.clientName}
-                      {shooting.kindLabel && <span className="font-normal text-ink-soft"> — {shooting.kindLabel}</span>}
-                    </p>
-                    <span className="text-xs text-ink-soft">
-                      {dayLabel.format(new Date(`${shooting.date}T12:00:00Z`))}
-                    </span>
-                  </div>
-                  <p className="text-sm text-ink-soft">
-                    {shooting.label}
-                    {shooting.place?.trim() && <> · {shooting.place.trim()}</>}
-                  </p>
-
-                  {shooting.cancelled ? (
-                    <p className="text-sm text-ink-faint">
-                      Tournage annulé : pas de brief, et il ne retient pas la clôture.
-                    </p>
-                  ) : desk ? (
-                    <ShootingPanel shooting={shooting} desk={desk} readOnly={readOnly}/>
-                  ) : (
-                    /*
-                     * Ne devrait plus arriver : les briefs viennent du scan,
-                     * qui échoue bruyamment et fait afficher un message
-                     * d'erreur à la page entière. On garde le cas plutôt que
-                     * de laisser croire qu'il n'y a rien à remplir — mais on
-                     * ne renvoie plus hors de l'onglet pour un remède.
-                     */
-                    <p className={`flex items-start gap-1.5 text-sm ${SIGNAL_SCALE.alert.text}`}>
-                      <Icon name="warning" className="mt-0.5 h-4 w-4 shrink-0"/>
-                      Brief illisible pour ce tournage. Rechargez la page ; s’il reste illisible,
-                      c’est une panne de lecture, pas un brief vide.
-                    </p>
-                  )}
-
-                  {/* Sortie facultative, et dite comme telle. */}
-                  <p className="text-xs text-ink-faint">
-                    <Link href={shootingBriefHref(shooting.lineId)} className="hover:underline">
-                      Ouvrir la fiche du shooting (facultatif) →
-                    </Link>
-                  </p>
-                </li>
-              );
-            })}
+            {scan.shootings.map((shooting) => (
+              <li key={shooting.lineId} className="space-y-2 px-5 py-4">
+                <ShootingLine
+                  shooting={shooting}
+                  desk={briefByLine.get(shooting.lineId) ?? null}
+                  readOnly={readOnly}
+                />
+              </li>
+            ))}
           </ul>
         )}
       </section>

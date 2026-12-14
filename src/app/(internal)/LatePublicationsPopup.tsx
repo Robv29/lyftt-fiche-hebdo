@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useModalFloorTaken } from "@/components/modalFloor";
 import { hasLatePublications, type LatePublicationsView } from "@/lib/domain/late-publications";
 import { LatePublicationsDialog } from "./LatePublicationsDialog";
 
@@ -52,6 +53,11 @@ export function LatePublicationsPopup(
    * sans un vrai chargement, même si du retard apparaît pendant qu'on coche.
    */
   const [open, setOpen] = useState(() => hasLatePublications(view));
+  /*
+   * La réunion tenue en plein écran passe devant, comme l'alerte cède déjà à la
+   * réunion du lundi par `yieldAt` : le retard revient au chargement suivant.
+   */
+  const floorTaken = useModalFloorTaken();
   const yieldsAtMs = yieldAt ? new Date(yieldAt).getTime() - YIELD_MARGIN_MS : null;
   const [yielded, setYielded] = useState(() => yieldsAtMs !== null && Date.now() >= yieldsAtMs);
 
@@ -74,7 +80,22 @@ export function LatePublicationsPopup(
     return () => window.clearTimeout(timer);
   }, [yieldsAtMs]);
 
-  if (!open || yielded) return null;
+
+  /*
+   * Réunion tenue en plein écran : on ne se contente pas de disparaître, on
+   * renonce **pour ce chargement**.
+   *
+   * Se contenter de ne rien rendre laissait l'état ouvert : à la seconde où
+   * l'animateur quitte le plein écran, la fenêtre lui sautait à la figure
+   * par-dessus la vue d'ensemble. Elle reviendra au chargement suivant, ce qui
+   * est déjà sa règle.
+   */
+  const [yieldedToMeeting, setYieldedToMeeting] = useState(false);
+  useEffect(() => {
+    if (floorTaken) setYieldedToMeeting(true);
+  }, [floorTaken]);
+
+  if (!open || yielded || floorTaken || yieldedToMeeting) return null;
 
   return <LatePublicationsDialog view={view} onClose={() => setOpen(false)}/>;
 }

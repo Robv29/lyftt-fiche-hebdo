@@ -758,6 +758,20 @@ export interface MeetingProgress {
 }
 
 /**
+ * Ce que dit la pastille d'état de la réunion.
+ *
+ * Écrit une fois : la phrase s'affiche dans le fil d'avancement et dans le
+ * bandeau du plein écran, et les deux copies avaient déjà divergé sur l'accord
+ * du pluriel. Deux phrases pour le même état, c'est un doute de plus dans la
+ * salle.
+ */
+export function meetingClosingLabel(progress: MeetingProgress): string {
+  if (progress.canClose) return "Clôture possible";
+  const count = progress.blockers.length;
+  return count > 1 ? `${count} points retiennent la clôture` : "1 point retient la clôture";
+}
+
+/**
  * L'avancement de la réunion, pour la barre de tête.
  *
  * **Une barre, pas un paragraphe** : rien, en haut de l'écran, ne disait où on

@@ -1,8 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { SIGNAL_SCALE, type SignalLevel } from "@/lib/domain/meeting-signal";
-import { shootingsBlockingClosure, type MeetingShooting } from "@/lib/domain/weekly-meeting";
+import {
+  shootingBriefHref,
+  shootingsBlockingClosure,
+  type MeetingShooting,
+} from "@/lib/domain/weekly-meeting";
 import type { ShootingBriefDesk } from "@/lib/internal/shooting-brief-read";
 import { ShootingBriefEditor } from "../shootings/ShootingBriefEditor";
 import { useMeetingLive } from "./MeetingLive";
@@ -58,10 +63,19 @@ export function ShootingPanel({
   shooting,
   desk,
   readOnly,
+  defaultOpen = false,
 }: {
   shooting: MeetingShooting;
   desk: ShootingBriefDesk;
   readOnly: boolean;
+  /**
+   * Déplié d'emblée quand le brief est **le** sujet de l'écran.
+   *
+   * Replié dans la vue d'ensemble, parce qu'il y a trois tournages à la suite ;
+   * déplié dans la réunion tenue en plein écran, où il n'y en a qu'un à
+   * l'écran — un repli à ouvrir y serait un clic de plus pour rien.
+   */
+  defaultOpen?: boolean;
 }) {
   const live = useMeetingLive();
 
@@ -72,6 +86,7 @@ export function ShootingPanel({
       context={desk.context}
       material={desk.material}
       exists={desk.record.exists}
+      defaultOpen={defaultOpen}
       readOnly={readOnly}
       onSaved={live
         ? (completeness) => live.reportBrief(shooting.lineId, {
@@ -81,5 +96,84 @@ export function ShootingPanel({
           })
         : undefined}
     />
+  );
+}
+
+const dayLabel = new Intl.DateTimeFormat("fr-FR", {
+  weekday: "long", day: "numeric", month: "long", timeZone: "UTC",
+});
+
+/**
+ * Le dossier d'un tournage : qui, quand, où — puis son brief.
+ *
+ * Monté par la vue d'ensemble (une ligne parmi d'autres) et par la réunion
+ * tenue en plein écran (seul à l'écran, brief déplié). Un seul bloc pour les
+ * deux : c'est la même règle de complétude qui retient la clôture, et deux
+ * présentations du même tournage auraient fini par ne pas dire la même chose
+ * sur ce qui manque.
+ */
+export function ShootingLine({
+  shooting,
+  desk,
+  readOnly,
+  large = false,
+}: {
+  shooting: MeetingShooting;
+  /** Nul quand le brief n'a pas pu être lu : on le dit, on ne l'invente pas. */
+  desk: ShootingBriefDesk | null;
+  readOnly: boolean;
+  large?: boolean;
+}) {
+  return (
+    <>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className={`font-semibold ${large ? "text-2xl sm:text-3xl" : "text-sm"}`}>
+          {shooting.clientName}
+          {shooting.kindLabel && <span className="font-normal text-ink-soft"> — {shooting.kindLabel}</span>}
+        </p>
+        <span className={`text-ink-soft ${large ? "text-base sm:text-lg" : "text-xs"}`}>
+          {dayLabel.format(new Date(`${shooting.date}T12:00:00Z`))}
+        </span>
+      </div>
+      <p className={`text-ink-soft ${large ? "text-base sm:text-lg" : "text-sm"}`}>
+        {shooting.label}
+        {shooting.place?.trim() && <> · {shooting.place.trim()}</>}
+      </p>
+
+      {shooting.cancelled ? (
+        <p className={`text-ink-faint ${large ? "text-base" : "text-sm"}`}>
+          Tournage annulé : pas de brief, et il ne retient pas la clôture.
+        </p>
+      ) : desk ? (
+        <ShootingPanel shooting={shooting} desk={desk} readOnly={readOnly} defaultOpen={large}/>
+      ) : (
+        /*
+         * Ne devrait plus arriver : les briefs viennent du scan, qui échoue
+         * bruyamment. On garde le cas plutôt que de laisser croire qu'il n'y a
+         * rien à remplir — mais on ne renvoie plus hors de l'onglet pour un
+         * remède.
+         */
+        <p className={`flex items-start gap-1.5 ${large ? "text-base" : "text-sm"} ${SIGNAL_SCALE.alert.text}`}>
+          <Icon name="warning" className="mt-0.5 h-4 w-4 shrink-0"/>
+          Brief illisible pour ce tournage. Rechargez la page ; s’il reste illisible,
+          c’est une panne de lecture, pas un brief vide.
+        </p>
+      )}
+
+      {/*
+        Sortie facultative, et dite comme telle — mais **pas en plein écran** :
+        là, ce lien quitte la réunion tenue. La surface se démonte, le texte en
+        cours de frappe est perdu, et il faut rouvrir « Tenir la réunion » pour
+        revenir. Le brief complet est déjà dans l'écran : la sortie n'y apporte
+        rien.
+      */}
+      {!large && (
+        <p className="text-xs text-ink-faint">
+          <Link href={shootingBriefHref(shooting.lineId)} className="hover:underline">
+            Ouvrir la fiche du shooting (facultatif) →
+          </Link>
+        </p>
+      )}
+    </>
   );
 }

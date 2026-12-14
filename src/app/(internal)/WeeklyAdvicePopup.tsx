@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useModalFloorTaken } from "@/components/modalFloor";
 import type { WeeklyAdviceView } from "@/lib/domain/weekly-advice";
 import { WeeklyAdviceDialog } from "./WeeklyAdviceDialog";
 import { markWeeklyAdviceSeen } from "./weekly-advice-actions";
@@ -48,6 +49,12 @@ const MAX_ARMED_DELAY_MS = 12 * 60 * 60 * 1000;
 export function WeeklyAdvicePopup({ advice }: { advice: WeeklyAdviceView }) {
   const [open, setOpen] = useState(false);
   const [closed, setClosed] = useState(false);
+  /*
+   * La réunion tenue en plein écran passe devant. Rien n'est perdu : la ligne
+   * « déjà vu » ne s'écrit qu'à la fermeture, donc les conseils s'ouvrent au
+   * chargement suivant.
+   */
+  const floorTaken = useModalFloorTaken();
   const [, startTransition] = useTransition();
   const router = useRouter();
 
@@ -63,7 +70,22 @@ export function WeeklyAdvicePopup({ advice }: { advice: WeeklyAdviceView }) {
     return () => window.clearTimeout(timer);
   }, [advice.opensAt, closed]);
 
-  if (!open) return null;
+
+  /*
+   * Réunion tenue en plein écran : on ne se contente pas de disparaître, on
+   * renonce **pour ce chargement**.
+   *
+   * Se contenter de ne rien rendre laissait l'état ouvert : à la seconde où
+   * l'animateur quitte le plein écran, la fenêtre lui sautait à la figure
+   * par-dessus la vue d'ensemble. Elle reviendra au chargement suivant, ce qui
+   * est déjà sa règle.
+   */
+  const [yieldedToMeeting, setYieldedToMeeting] = useState(false);
+  useEffect(() => {
+    if (floorTaken) setYieldedToMeeting(true);
+  }, [floorTaken]);
+
+  if (!open || floorTaken || yieldedToMeeting) return null;
 
   const close = () => {
     /*

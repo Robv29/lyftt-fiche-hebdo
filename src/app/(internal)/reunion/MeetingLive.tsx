@@ -39,9 +39,32 @@ export interface MeetingLiveValue {
   shootings: MeetingShooting[];
   progress: MeetingProgress;
   canClose: boolean;
+  /**
+   * Les clients déjà tranchés, et ceux dont le sujet est écrit.
+   *
+   * Le fil d'avancement n'avait besoin que des comptes. La réunion tenue en
+   * plein écran, elle, avance **dossier par dossier** : il lui faut savoir
+   * lequel attend encore une réponse, sinon le bouton « Client suivant »
+   * repasserait sur ceux qu'on vient de traiter.
+   */
+  posed: ReadonlySet<string>;
+  written: ReadonlySet<string>;
   reportBrief: (lineId: string, state: { complete: boolean; missing: readonly string[] }) => void;
   reportVerdict: (clientId: string, posed: boolean) => void;
   reportTopic: (clientId: string, written: boolean) => void;
+  /**
+   * Une écriture qui a échoué, remontée hors du dossier.
+   *
+   * Chaque île dit son échec dans sa propre carte — ce qui suffit dans la vue
+   * d'ensemble, où les cartes restent montées. En plein écran, tourner la page
+   * démonte la carte : l'échec s'appliquait à un composant disparu, et personne
+   * n'apprenait que le verdict n'était pas parti. La surface l'affiche donc
+   * dans sa barre du bas, qui ne se démonte pas.
+   */
+  reportFailure: (message: string) => void;
+  /** Le dernier échec non effacé, ou null. */
+  failure: string | null;
+  clearFailure: () => void;
 }
 
 const MeetingLiveContext = createContext<MeetingLiveValue | null>(null);
@@ -65,6 +88,8 @@ export function MeetingLiveProvider({
   const [posed, setPosed] = useState<ReadonlySet<string>>(() => new Set(verdicts.posed));
   const [written, setWritten] = useState<ReadonlySet<string>>(() => new Set(topics.written));
 
+  const [failure, setFailure] = useState<string | null>(null);
+
   const value = useMemo<MeetingLiveValue>(() => {
     const live = shootings.map((shooting) => {
       const reported = briefs[shooting.lineId];
@@ -81,11 +106,16 @@ export function MeetingLiveProvider({
         topics: { done: written.size, total: topics.total },
       }),
       canClose: meetingClosing({ status, shootings: live }).canClose,
+      posed,
+      written,
       reportBrief: (lineId, state) => setBriefs((current) => ({ ...current, [lineId]: state })),
       reportVerdict: (clientId, isPosed) => setPosed((current) => toggle(current, clientId, isPosed)),
       reportTopic: (clientId, isWritten) => setWritten((current) => toggle(current, clientId, isWritten)),
+      reportFailure: setFailure,
+      failure,
+      clearFailure: () => setFailure(null),
     };
-  }, [status, shootings, briefs, posed, written, verdicts.total, topics.total]);
+  }, [status, shootings, briefs, posed, written, verdicts.total, topics.total, failure]);
 
   return <MeetingLiveContext.Provider value={value}>{children}</MeetingLiveContext.Provider>;
 }

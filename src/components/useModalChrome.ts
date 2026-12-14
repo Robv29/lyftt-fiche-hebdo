@@ -54,7 +54,18 @@ export function useModalChrome(
     const focusable = () => Array.from(
       dialogRef.current?.querySelectorAll<HTMLElement>(MODAL_FOCUSABLE) ?? [],
     );
-    requestAnimationFrame(() => focusable()[0]?.focus());
+    /*
+     * Où atterrit le curseur à l'ouverture.
+     *
+     * Le premier élément focalisable, par défaut — mais c'est souvent la croix
+     * de fermeture, et une touche Entrée juste après l'ouverture refermait
+     * alors la fenêtre. Une fenêtre qui a mieux à proposer le dit avec
+     * `data-modal-initial-focus`.
+     */
+    requestAnimationFrame(() => {
+      const chosen = dialogRef.current?.querySelector<HTMLElement>("[data-modal-initial-focus]");
+      (chosen ?? focusable()[0])?.focus();
+    });
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") close.current();
       if (event.key === "Tab") {

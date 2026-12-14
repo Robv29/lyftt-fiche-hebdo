@@ -2,7 +2,7 @@
 
 import { Icon } from "@/components/Icon";
 import { SIGNAL_SCALE, type SignalLevel } from "@/lib/domain/meeting-signal";
-import type { MeetingProgress } from "@/lib/domain/weekly-meeting";
+import { meetingClosingLabel, type MeetingProgress } from "@/lib/domain/weekly-meeting";
 import { useMeetingLive } from "./MeetingLive";
 
 /**
@@ -41,9 +41,7 @@ export function MeetingRail({
         </div>
         <span className={`badge gap-1 ${style.badge}`}>
           <Icon name={style.icon} className="h-3.5 w-3.5"/>
-          {current.canClose
-            ? "Clôture possible"
-            : `${current.blockers.length} point${current.blockers.length > 1 ? "s" : ""} retient la clôture`}
+          {meetingClosingLabel(current)}
         </span>
       </div>
 

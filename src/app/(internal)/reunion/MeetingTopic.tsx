@@ -43,6 +43,7 @@ export function MeetingTopic({
   sheetEditable,
   meetingTopic,
   readOnly = false,
+  large = false,
 }: {
   meetingId: string;
   clientId: string;
@@ -55,6 +56,8 @@ export function MeetingTopic({
   sheetEditable: boolean;
   meetingTopic: string | null;
   readOnly?: boolean;
+  /** Seul dossier à l'écran : le champ se remplit à voix haute, de loin. */
+  large?: boolean;
 }) {
   const live = useMeetingLive();
   const state = meetingTopicState({
@@ -89,7 +92,11 @@ export function MeetingTopic({
         live?.reportTopic(clientId, next.length > 0);
         setFeedback({ ok: true, message: next ? "Enregistré." : "Effacé." });
       } else {
-        setFeedback({ ok: false, message: result.message ?? "Enregistrement impossible." });
+        const message = result.message ?? "Enregistrement impossible.";
+        setFeedback({ ok: false, message });
+        // Même raison que pour le verdict : en plein écran, la carte disparaît
+        // quand on passe au sujet suivant.
+        live?.reportFailure(`Sujet non enregistré : ${message}`);
       }
     });
   };
@@ -98,7 +105,7 @@ export function MeetingTopic({
     return (
       <div className="rounded-xl border border-line bg-canvas px-3 py-2.5">
         <p className="eyebrow">Sujet · semaine {isoWeek}</p>
-        <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-ink-soft">
+        <p className={`mt-1 whitespace-pre-wrap leading-relaxed text-ink-soft ${large ? "text-lg" : "text-sm"}`}>
           {state.value || "Aucun sujet noté."}
         </p>
         {state.notice && <p className="mt-1 text-xs text-ink-faint">{state.notice}</p>}
@@ -122,9 +129,9 @@ export function MeetingTopic({
       </div>
       <textarea
         id={`sujet-${clientId}`}
-        rows={2}
+        rows={large ? 4 : 2}
         maxLength={300}
-        className="field mt-1.5 bg-white text-sm"
+        className={`field mt-1.5 bg-white ${large ? "text-base" : "text-sm"}`}
         placeholder="Ce qu’on raconte cette semaine. Ex. lancement de la carte d’hiver, mise en avant de la terrasse chauffée."
         value={topic}
         onChange={(event) => setTopic(event.target.value)}
