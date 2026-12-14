@@ -54,6 +54,7 @@ export const MEETING_RUN_STAGE_KEYS = [
   "mise_en_route",
   "clients",
   "equipe",
+  "nouveaux_clients",
   "sujets",
   "shootings",
   "decisions",
@@ -94,10 +95,19 @@ export const MEETING_RUN_STAGES: readonly MeetingRunStageDeclaration[] = [
     key: "mise_en_route",
     step: null,
     label: "La semaine dernière",
-    purpose: "Ce qui s’est passé, en cinq blocs, et les actions décidées la dernière fois.",
+    purpose: "Les mesures de la semaine, une par une, chacune avec sa lecture. Et les actions décidées la dernière fois.",
     toward: "à l’ouverture",
     counted: null,
-    folder: null,
+    /*
+     * Les mesures se passent une par une, comme les clients : le propriétaire
+     * l'a demandé, et un mur de sept blocs se survole au lieu de se lire.
+     *
+     * Ces dossiers ne comptent pas dans l'avancement et ne retiennent jamais la
+     * clôture : `counted` est nul, donc le moment est complet d'emblée et ne
+     * bloque rien. Ce qui s'y coche — les actions de la réunion précédente —
+     * appartient à cette réunion-là, pas à celle qu'on tient.
+     */
+    folder: "chiffre",
   },
   {
     key: "clients",
@@ -115,6 +125,24 @@ export const MEETING_RUN_STAGES: readonly MeetingRunStageDeclaration[] = [
     purpose: "La charge est déjà mesurée : on n’écrit que ce qu’elle ne dit pas. Facultatif.",
     toward: "à l’équipe",
     counted: "note",
+    folder: null,
+  },
+  {
+    /*
+     * Avant les sujets, et c'est le point : un client que personne n'a encore
+     * inscrit n'a ni sujet, ni tournage, ni fiche hebdomadaire. Posé après, il
+     * serait ajouté une fois sa semaine déjà passée.
+     *
+     * Rien ne s'y compte et rien n'y est dû : la plupart des lundis, personne
+     * n'est arrivé. Un compte à zéro sur un moment qui n'attend rien aurait
+     * fait croire à du travail en retard.
+     */
+    key: "nouveaux_clients",
+    step: null,
+    label: "Un nouveau client ?",
+    purpose: "Quelqu’un est arrivé cette semaine ? On l’inscrit en deux champs, le reste se remplira après.",
+    toward: "aux nouveaux clients",
+    counted: null,
     folder: null,
   },
   {
@@ -240,6 +268,7 @@ export function meetingRun(input: MeetingRunInput): MeetingRun {
     mise_en_route: { done: 0, total: 0 },
     clients: input.verdicts,
     equipe: input.teamNotes,
+    nouveaux_clients: { done: 0, total: 0 },
     sujets: input.topics,
     shootings: { done: briefs.done, total: briefs.total },
     decisions: { done: input.actions, total: 0 },
@@ -305,6 +334,7 @@ function startedHereOf(input: MeetingRunInput, key: MeetingRunStageKey): boolean
     case "shootings":
       return input.startedHere.shootings;
     case "mise_en_route":
+    case "nouveaux_clients":
     case "decisions":
     case "cloture":
       return false;

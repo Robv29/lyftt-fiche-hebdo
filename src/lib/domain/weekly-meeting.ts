@@ -2,7 +2,7 @@ import { fromZonedTime } from "date-fns-tz";
 import { isoWeekStart } from "./deadline";
 import type { WeekAssessment } from "./history";
 import { PARIS_TIMEZONE, parisFields } from "./paris-time";
-import { isoWeekIdentity } from "./planning";
+import { isoWeekIdentity, satisfactionSummary, type SatisfactionSummary } from "./planning";
 import { briefShortfallLine } from "./shooting-brief";
 import type { AppRole } from "./types";
 
@@ -414,6 +414,13 @@ export interface MeetingClientFacts {
    * seule façon de le voir. Vide quand la semaine d'avant n'a rien eu.
    */
   correctionsBefore: readonly MeetingCorrectionCount[];
+  /**
+   * La note du client sur la fiche de la semaine passée, et sa raison.
+   *
+   * Nulle quand le client n'a pas répondu — ce qui est le cas le plus fréquent
+   * et qui ne doit pas se lire comme une mauvaise note.
+   */
+  rating: MeetingClientRating | null;
   /** Publications sorties et cochées : le dénominateur de la barre. */
   confirmedPublications: number;
   /**
@@ -749,6 +756,13 @@ export interface MeetingStepProgress {
   remaining: string;
 }
 
+/** Une note donnée par un client, avec ce qu'il a écrit à côté. */
+export interface MeetingClientRating {
+  /** Le score brut tel que le client l'a posé. */
+  score: number;
+  comment: string | null;
+}
+
 export interface MeetingProgress {
   steps: MeetingStepProgress[];
   /** Avancement global : une étape vaut une étape, quel que soit son volume. */
@@ -1049,9 +1063,14 @@ export interface MeetingPersonLoad {
  * Trois familles, et pas une de plus : **la réponse au client** (délai,
  * corrections renvoyées, motifs qui se répètent), **le rythme** (fiches
  * parties à temps, publications confirmées), **la charge** (qui a rendu quoi,
- * qui est en retard). La note de l'agence, la satisfaction et les indicateurs
- * financiers n'y sont pas, et c'est délibéré : ils vivent dans `/indicateurs`,
- * et la réunion n'en importe aucun.
+ * qui est en retard). La note de l'agence et les indicateurs financiers n'y
+ * sont pas, et c'est délibéré : ils vivent dans `/indicateurs`.
+ *
+ * La satisfaction, elle, y est — le propriétaire l'a demandée nommément. Elle
+ * n'y entre pas comme un chiffre de tableau de bord mais comme la **seule
+ * parole du client** de tout l'écran : la moyenne ne se montre jamais sans son
+ * nombre de réponses, et les notes basses sont nommées, avec ce que le client
+ * a écrit — une note basse sans sa raison ne se traite pas en réunion.
  *
  * `motifWeeks` est le nombre de semaines couvertes par `motifs` : un graphique
  * qui ne dit pas son `n` mène à une décision sur deux tickets. Sur les volumes
@@ -1077,6 +1096,53 @@ export interface MeetingReviewStats {
   /** Les clients chez qui un motif revient : la liste qui demande une décision. */
   repeats: { clientName: string; repeats: MeetingCorrectionRepeat[] }[];
   load: MeetingPersonLoad[];
+  /** La parole du client : moyenne, taux de réponse, et qui n'est pas content. */
+  satisfaction: MeetingSatisfaction;
+}
+
+export interface MeetingSatisfaction extends SatisfactionSummary {
+  /**
+   * Les clients qui ont mis une note basse, nommés, avec leur commentaire.
+   *
+   * C'est la seule partie actionnable : une moyenne ne se rappelle pas, un nom
+   * si. Classés du plus mécontent au moins.
+   */
+  unhappyClients: { clientName: string; score: number; comment: string | null }[];
+}
+
+/**
+ * La satisfaction de la semaine passée, telle qu'on en parle en réunion.
+ *
+ * `eligible` compte les fiches **validées** par le client, pas les clients :
+ * c'est le dénominateur que `satisfactionSummary` attend, et seul un client
+ * qui a validé a pu noter. Le compter autrement ferait un taux de réponse
+ * trompeusement bas.
+ *
+ * Une fiche notée y entre même si elle n'est plus marquée validée. Ce n'est pas
+ * une précaution théorique : renvoyer une version chez le client remet
+ * `approved_at` à nul alors que la note, elle, reste. Sans ce rattrapage,
+ * l'écran annonçait « 1 réponse sur 0 fiche validée » et le taux de réponse
+ * pouvait dépasser 100 %.
+ *
+ * « Mécontent » reprend le seuil déjà posé par `satisfactionSummary` — une note
+ * au plancher. Deux définitions du mécontentement dans la même application,
+ * c'est une réunion qui discute du seuil au lieu du client.
+ */
+function satisfactionOf(facts: readonly MeetingClientFacts[]): MeetingSatisfaction {
+  const rated = facts.filter((fact) => fact.rating !== null);
+  const summary = satisfactionSummary({
+    scores: rated.map((fact) => fact.rating!.score),
+    eligible: facts.filter((fact) => fact.sheet?.approved || fact.rating !== null).length,
+  });
+  const unhappyClients = rated
+    .filter((fact) => fact.rating!.score <= 1)
+    .map((fact) => ({
+      clientName: fact.clientName,
+      score: fact.rating!.score,
+      comment: fact.rating!.comment,
+    }))
+    .sort((first, second) => first.score - second.score || first.clientName.localeCompare(second.clientName, "fr"));
+  return { ...summary, unhappyClients };
 }
 
 export function meetingReviewStats(
@@ -1106,6 +1172,7 @@ export function meetingReviewStats(
     motifWeeks: input.motifWeeks,
     repeats: [],
     load: [],
+    satisfaction: satisfactionOf(facts),
   };
 
   const motifs = new Map<string, MeetingCorrectionRepeat>();

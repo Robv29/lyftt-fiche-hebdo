@@ -40,6 +40,16 @@ const themeSchema = z.object({
   angle: z.string().trim().max(BRIEF_LIMITS.themeAngle),
   promise: z.string().trim().max(BRIEF_LIMITS.themePromise),
   note: z.string().trim().max(BRIEF_LIMITS.themeNote),
+  /*
+   * La série du thème, et s'il couvre toute la série.
+   *
+   * Par défaut vides : un brief enregistré par une version antérieure de
+   * l'écran, ou rejoué depuis un onglet resté ouvert, ne doit pas être refusé
+   * pour deux champs qui n'existaient pas. Le domaine lit une série vide comme
+   * la série vidéo, qui était alors la seule.
+   */
+  media: z.enum(["photo", "video", ""]).default(""),
+  global: z.boolean().default(false),
 });
 
 /**
@@ -99,6 +109,13 @@ export async function saveShootingBrief(input: SaveShootingBriefInput): Promise<
    * abandonnée ne doit pas rester dans le PDF du cadreur. Le texte est nettoyé
    * champ par champ — ce brief sort de React pour aller dans un PDF, donc les
    * caractères de contrôle et les marques de direction n'y ont rien à faire.
+   *
+   * **Une ligne rangée dans une série est gardée, même vide.** C'est elle qui
+   * porte la réponse « un thème global » ou « un thème par photo » : il n'existe
+   * aucune autre colonne où cette réponse se range. Les jeter revenait à perdre
+   * la réponse dès qu'on quittait le dossier — on revenait sur la question avec
+   * les deux boutons décochés et le motif « les photos n'ont pas encore de
+   * thème », alors qu'on venait d'y répondre.
    */
   const themes = brief.themes
     .map((theme) => ({
@@ -108,8 +125,10 @@ export async function saveShootingBrief(input: SaveShootingBriefInput): Promise<
       angle: sanitizeText(theme.angle, BRIEF_LIMITS.themeAngle).trim(),
       promise: sanitizeText(theme.promise, BRIEF_LIMITS.themePromise).trim(),
       note: sanitizeText(theme.note, BRIEF_LIMITS.themeNote).trim(),
+      media: theme.media,
+      global: theme.global,
     }))
-    .filter((theme) => theme.title.length > 0 || theme.hook.length > 0);
+    .filter((theme) => theme.title.length > 0 || theme.hook.length > 0 || theme.media !== "");
 
   const { error } = await supabase
     .from("shooting_briefs")

@@ -9,6 +9,7 @@ import {
   type WeeklyMeetingScan,
 } from "@/lib/metrics/weekly-meeting-scan";
 import type { ShootingBriefDesk } from "@/lib/internal/shooting-brief-read";
+import { readIncompleteDossiers, type IncompleteDossier } from "@/lib/internal/client-dossier-read";
 import {
   MEETING_MINUTES_ROLES,
   isMeetingActionStatus,
@@ -402,6 +403,14 @@ export interface MeetingWorkspace {
   review: MeetingReviewStats;
   /** Date civile parisienne : une action en retard se juge dessus. */
   today: string;
+  /**
+   * Les fiches clients encore incomplètes, dans le périmètre de la personne.
+   *
+   * Lues ici parce que le moment « Un nouveau client ? » les montre : le client
+   * esquissé la semaine dernière doit se voir pendant la réunion, sinon le
+   * point rouge de la barre est la seule mémoire de son existence.
+   */
+  incompleteDossiers: IncompleteDossier[];
 }
 
 export async function readMeetingWorkspace(
@@ -410,6 +419,11 @@ export async function readMeetingWorkspace(
   now: Date = new Date(),
 ): Promise<MeetingWorkspace> {
   const previous = await readMeeting(supabase, reviewedWeek(meeting.week.weekStart));
+  // Une lecture en échec rend une liste vide : la réunion s'ouvre quand même.
+  const incompleteDossiers = await readIncompleteDossiers().catch((error: unknown) => {
+    console.error("[reunion] fiches a completer : lecture impossible", error);
+    return [];
+  });
 
   const [scan, verdicts, team, actionsByMeeting] = await Promise.all([
     scanWeeklyMeeting(supabase, meeting.week, now, meeting.id),
@@ -447,6 +461,7 @@ export async function readMeetingWorkspace(
     actions,
     previousActions,
     previousMeetingId: previous?.id ?? null,
+    incompleteDossiers,
     closing: meetingClosing({ status: meeting.status, shootings: scan.shootings }),
     progress: meetingProgress({
       status: meeting.status,

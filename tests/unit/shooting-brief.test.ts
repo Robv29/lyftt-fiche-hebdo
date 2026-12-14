@@ -5,21 +5,30 @@ import {
   HOOK_MIN_LENGTH,
   LIEU_COVERAGE_FLOOR,
   THEME_ANGLES,
+  DEFAULT_COVERAGE_WEEKS,
+  SUGGESTION_CAP,
+  briefCoverage,
   briefFamilyFor,
   briefFormulaLine,
+  briefMediaOf,
   briefPdfFileName,
   briefProgressLabel,
   briefPushLine,
+  briefQuantityPlan,
   briefShortfallLine,
+  briefThemeScope,
   buildBriefRecap,
   emptyBriefDraft,
   emptyTheme,
   expectedThemeCount,
   filledThemeCount,
+  filledThemesOf,
   isThemeFilled,
+  quantitiesForMedia,
   repeatedThemes,
   shootingBriefComplete,
   shotPresetsFor,
+  suggestedQuantity,
   type BriefFamily,
   type ShootingBriefContext,
   type ShootingBriefDraft,
@@ -44,10 +53,20 @@ function context(overrides: Partial<ShootingBriefContext> = {}): ShootingBriefCo
     leadName: overrides.leadName ?? null,
     monthlyVideos: overrides.monthlyVideos ?? 4,
     monthlyPhotos: overrides.monthlyPhotos ?? 8,
+    nextShootingOn: overrides.nextShootingOn ?? null,
+    shootingEveryMonths: overrides.shootingEveryMonths ?? null,
   };
 }
 
-/** Un brief rempli de bout en bout, sauf les thèmes : le socle des cas. */
+/**
+ * Un brief rempli de bout en bout, sauf les thèmes : le socle des cas.
+ *
+ * `photosExpected: 0` — tournage vidéo seule. Il valait 10 avant que la série
+ * photo reçoive sa propre question (« un thème global, ou un thème par
+ * photo ») : dix photos annoncées sans le moindre thème photo sont désormais un
+ * brief incomplet, et c'est la demande du propriétaire. Les cas qui veulent des
+ * photos les demandent donc explicitement, et écrivent leurs thèmes.
+ */
 function filledBrief(family: BriefFamily, overrides: Partial<ShootingBriefDraft> = {}): ShootingBriefDraft {
   return {
     ...emptyBriefDraft(family),
@@ -57,7 +76,7 @@ function filledBrief(family: BriefFamily, overrides: Partial<ShootingBriefDraft>
     contactName: "Karim",
     contactPhone: "06 12 34 56 78",
     constraints: "Pas de tournage en salle pendant le service de 12 h à 14 h.",
-    photosExpected: 10,
+    photosExpected: 0,
     videosExpected: 2,
     deliveryOn: "2026-12-22",
     ...overrides,
@@ -70,7 +89,13 @@ function theme(index: number) {
     hook: "Arrête de laver ta voiture en plein soleil. Je t’explique pourquoi.",
     angle: "erreur_frequente",
     promise: "Tu sauras quand laver.",
+    media: "video",
   });
+}
+
+/** Un thème de la série photo : pas de hook, c'est la règle. */
+function photoTheme(index: number, global = false) {
+  return emptyTheme(`p${index}`, { title: `Photo ${index}`, media: "photo", global });
 }
 
 describe("les deux familles", () => {
@@ -125,41 +150,170 @@ describe("les deux familles", () => {
   });
 });
 
+describe("la période à tenir", () => {
+  it("va jusqu'au prochain tournage quand une date est posée", () => {
+    const coverage = briefCoverage({
+      date: "2026-12-17",
+      nextShootingOn: "2027-01-14",
+      shootingEveryMonths: 3,
+    });
+    expect(coverage.source).toBe("prochain_tournage");
+    expect(coverage.weeks).toBe(4);
+    expect(coverage.label).toBe("prochain tournage dans 4 semaines");
+  });
+
+  it("retombe sur le rythme de tournage vendu, et le dit", () => {
+    const coverage = briefCoverage({ date: "2026-12-17", nextShootingOn: null, shootingEveryMonths: 2 });
+    expect(coverage.source).toBe("rythme_vendu");
+    // Deux mois : neuf semaines, à la moyenne de 52 semaines pour 12 mois.
+    expect(coverage.weeks).toBe(9);
+    expect(coverage.label).toContain("tous les 2 mois");
+  });
+
+  it("retombe sur quatre semaines en dernier recours, sans le cacher", () => {
+    const coverage = briefCoverage({ date: "2026-12-17", nextShootingOn: null, shootingEveryMonths: null });
+    expect(coverage.source).toBe("defaut");
+    expect(coverage.weeks).toBe(DEFAULT_COVERAGE_WEEKS);
+    // « dis-le à l'écran plutôt que de deviner en silence ».
+    expect(coverage.label).toContain("aucune date ni rythme");
+  });
+
+  it("ignore une date de prochain tournage antérieure au tournage en cours", () => {
+    // Une ligne de budget plus ancienne n'est pas « le prochain » : elle est passée.
+    const coverage = briefCoverage({
+      date: "2026-12-17",
+      nextShootingOn: "2026-11-01",
+      shootingEveryMonths: null,
+    });
+    expect(coverage.source).toBe("defaut");
+  });
+});
+
+describe("la quantité proposée", () => {
+  it("propose l'exemple du propriétaire, au chiffre près", () => {
+    // « 4 vidéos par mois, prochain tournage dans 4 semaines, +20 % de sécurité → 5 »
+    const coverage = briefCoverage({ date: "2026-12-17", nextShootingOn: "2027-01-14", shootingEveryMonths: null });
+    const videos = suggestedQuantity({ monthlyPublished: 4, coverage, media: "video" });
+    expect(videos.value).toBe(5);
+    expect(videos.known).toBe(true);
+    expect(videos.explanation).toBe("4 vidéos par mois, prochain tournage dans 4 semaines, +20 % de sécurité → 5");
+  });
+
+  it("ajoute au moins une unité, même quand 20 % ne pèsent rien", () => {
+    // 1 × 1,2 = 1,2, qui s'arrondirait à 2 par chance ; 2 × 1,2 = 2,4 → 3. Le
+    // « +1 » rend la marge réelle sur les petits comptes, qui sont la majorité.
+    const coverage = briefCoverage({ date: "2026-12-17", nextShootingOn: "2027-01-14", shootingEveryMonths: null });
+    expect(suggestedQuantity({ monthlyPublished: 1, coverage, media: "video" }).value).toBe(2);
+    expect(suggestedQuantity({ monthlyPublished: 2, coverage, media: "video" }).value).toBe(3);
+  });
+
+  it("couvre une période longue au prorata", () => {
+    // Trois mois entre deux tournages, soit treize semaines, huit photos par
+    // mois : vingt-quatre photos de besoin, plus 20 % → 29.
+    const coverage = briefCoverage({ date: "2026-12-17", nextShootingOn: null, shootingEveryMonths: 3 });
+    const photos = suggestedQuantity({ monthlyPublished: 8, coverage, media: "photo" });
+    expect(coverage.weeks).toBe(13);
+    expect(photos.value).toBe(29);
+  });
+
+  it("ne prétend pas savoir quand rien n'est vendu", () => {
+    // Le client tout neuf, ajouté le matin même : on propose 1 et on le dit.
+    const coverage = briefCoverage({ date: "2026-12-17", nextShootingOn: null, shootingEveryMonths: null });
+    const videos = suggestedQuantity({ monthlyPublished: 0, coverage, media: "video" });
+    expect(videos.value).toBe(1);
+    expect(videos.known).toBe(false);
+    expect(videos.explanation).toContain("à vous de dire combien");
+  });
+
+  it("plafonne la proposition : un brief n'est pas un planning", () => {
+    const coverage = briefCoverage({ date: "2026-12-17", nextShootingOn: null, shootingEveryMonths: 24 });
+    expect(suggestedQuantity({ monthlyPublished: 31, coverage, media: "video" }).value).toBe(SUGGESTION_CAP.video);
+    expect(suggestedQuantity({ monthlyPublished: 31, coverage, media: "photo" }).value).toBe(SUGGESTION_CAP.photo);
+  });
+
+  it("pose zéro, et non « non renseigné », sur le média qu'on exclut", () => {
+    const plan = briefQuantityPlan(context());
+    expect(quantitiesForMedia("video", plan)).toEqual({ photosExpected: 0, videosExpected: plan.videos.value });
+    expect(quantitiesForMedia("photo", plan)).toEqual({ photosExpected: plan.photos.value, videosExpected: 0 });
+    expect(quantitiesForMedia("photo_video", plan))
+      .toEqual({ photosExpected: plan.photos.value, videosExpected: plan.videos.value });
+  });
+
+  it("lit ce qu'il faut produire dans les deux comptes, sans colonne de plus", () => {
+    expect(briefMediaOf({ photosExpected: null, videosExpected: null })).toBeNull();
+    expect(briefMediaOf({ photosExpected: 0, videosExpected: 4 })).toBe("video");
+    expect(briefMediaOf({ photosExpected: 12, videosExpected: 0 })).toBe("photo");
+    expect(briefMediaOf({ photosExpected: 12, videosExpected: 4 })).toBe("photo_video");
+    // Les deux à zéro : une saisie, mais rien à produire. Rien à affirmer.
+    expect(briefMediaOf({ photosExpected: 0, videosExpected: 0 })).toBeNull();
+  });
+});
+
 describe("le compte attendu", () => {
   it("se dérive des vidéos à livrer", () => {
     // La demande : « le nombre de thèmes attendus est dérivé de ce qui doit
     // sortir du tournage ».
-    expect(expectedThemeCount({ family: "theme_hook", videosExpected: 6, photosExpected: 20, monthlyVideos: 2 })).toBe(6);
-    expect(expectedThemeCount({ family: "theme_hook", videosExpected: 1, photosExpected: 0, monthlyVideos: 8 })).toBe(1);
+    expect(expectedThemeCount({ family: "theme_hook", videosExpected: 6, photosExpected: 20, suggestedVideos: 2 })).toBe(6);
+    expect(expectedThemeCount({ family: "theme_hook", videosExpected: 1, photosExpected: 0, suggestedVideos: 8 })).toBe(1);
   });
 
   it("ne gonfle jamais le compte en famille « thème & hook »", () => {
     // Demander huit thèmes pour quatre vidéos apprendrait à remplir des cases.
-    expect(expectedThemeCount({ family: "theme_hook", videosExpected: 4, photosExpected: 0, monthlyVideos: 12 })).toBe(4);
+    expect(expectedThemeCount({ family: "theme_hook", videosExpected: 4, photosExpected: 0, suggestedVideos: 12 })).toBe(4);
   });
 
   it("tient un plancher de couverture en famille « lieu & récit »", () => {
     // On ne monte pas un film de service avec deux plans.
-    expect(expectedThemeCount({ family: "lieu_recit", videosExpected: 2, photosExpected: 0, monthlyVideos: 2 }))
+    expect(expectedThemeCount({ family: "lieu_recit", videosExpected: 2, photosExpected: 0, suggestedVideos: 2 }))
       .toBe(LIEU_COVERAGE_FLOOR);
     // Au-delà du plancher, c'est le nombre de vidéos qui commande.
-    expect(expectedThemeCount({ family: "lieu_recit", videosExpected: 15, photosExpected: 0, monthlyVideos: 2 })).toBe(15);
+    expect(expectedThemeCount({ family: "lieu_recit", videosExpected: 15, photosExpected: 0, suggestedVideos: 2 })).toBe(15);
   });
 
-  it("prend le rythme vendu pour cible tant que rien n'est saisi", () => {
-    expect(expectedThemeCount({ family: "theme_hook", videosExpected: null, photosExpected: null, monthlyVideos: 8 })).toBe(8);
-    // Aucun rythme vendu non plus : au moins un thème, jamais zéro.
-    expect(expectedThemeCount({ family: "theme_hook", videosExpected: null, photosExpected: null, monthlyVideos: 0 })).toBe(1);
+  it("suit la quantité proposée tant que rien n'est saisi", () => {
+    /*
+     * Ce test figeait le **rythme mensuel brut** : huit vidéos par mois
+     * donnaient huit thèmes attendus, quelle que soit la période à tenir. Le
+     * propriétaire a tranché autrement — « le compte attendu de thèmes se déduit
+     * des vidéos à produire, pas des vidéos de la journée » : c'est donc la
+     * quantité proposée, période et sécurité comprises, qui commande.
+     */
+    expect(expectedThemeCount({ family: "theme_hook", videosExpected: null, photosExpected: null, suggestedVideos: 5 })).toBe(5);
+    // Rien de vendu : la proposition vaut 1, et au moins un thème s'écrit.
+    expect(expectedThemeCount({ family: "theme_hook", videosExpected: null, photosExpected: null, suggestedVideos: 1 })).toBe(1);
   });
 
   it("fait répondre les photos d'un tournage photo seule", () => {
     // Sans cette règle, un shooting photo passerait sans aucun sujet écrit.
-    expect(expectedThemeCount({ family: "theme_hook", videosExpected: 0, photosExpected: 30, monthlyVideos: 0 })).toBe(3);
-    expect(expectedThemeCount({ family: "theme_hook", videosExpected: 0, photosExpected: 80, monthlyVideos: 0 })).toBe(8);
+    expect(expectedThemeCount({ family: "theme_hook", videosExpected: 0, photosExpected: 30, suggestedVideos: 0 })).toBe(3);
+    expect(expectedThemeCount({ family: "theme_hook", videosExpected: 0, photosExpected: 80, suggestedVideos: 0 })).toBe(8);
+  });
+
+  it("se contente d'un thème quand la série est couverte globalement", () => {
+    // Réclamer dix thèmes après avoir répondu « un thème global » aurait
+    // transformé une question en piège.
+    expect(expectedThemeCount({
+      family: "theme_hook", videosExpected: 6, photosExpected: 0, suggestedVideos: 6, videoScope: "global",
+    })).toBe(1);
+    expect(expectedThemeCount({
+      family: "theme_hook", videosExpected: 0, photosExpected: 12, suggestedVideos: 0, photoScope: "global",
+    })).toBe(1);
+  });
+
+  it("additionne les deux séries quand chacune va à l'unité", () => {
+    // Douze photos une par une et trois vidéos une par une font quinze thèmes.
+    expect(expectedThemeCount({
+      family: "theme_hook",
+      videosExpected: 3,
+      photosExpected: 12,
+      suggestedVideos: 3,
+      videoScope: "unitaire",
+      photoScope: "unitaire",
+    })).toBe(15);
   });
 
   it("plafonne : au-delà, ce n'est plus un brief mais un planning", () => {
-    expect(expectedThemeCount({ family: "lieu_recit", videosExpected: 200, photosExpected: 0, monthlyVideos: 0 })).toBe(30);
+    expect(expectedThemeCount({ family: "lieu_recit", videosExpected: 200, photosExpected: 0, suggestedVideos: 0 })).toBe(30);
   });
 
   it("affiche le compte avec les mots du propriétaire", () => {
@@ -197,6 +351,56 @@ describe("ce qui fait un thème", () => {
     });
     expect(filledThemeCount(brief)).toBe(2);
   });
+
+  it("n'exige jamais de hook d'une photo : une photo n'a pas d'accroche parlée", () => {
+    // La règle du propriétaire : le hook est une exigence de la vidéo.
+    expect(isThemeFilled(photoTheme(1), "theme_hook")).toBe(true);
+    expect(isThemeFilled(emptyTheme("p0", { media: "photo" }), "theme_hook")).toBe(false);
+  });
+
+  it("range chaque thème dans sa série, et lit la portée dans les thèmes", () => {
+    const brief = filledBrief("theme_hook", {
+      photosExpected: 12,
+      themes: [theme(1), photoTheme(1, true)],
+    });
+    expect(filledThemesOf(brief, "video")).toBe(1);
+    expect(filledThemesOf(brief, "photo")).toBe(1);
+    expect(briefThemeScope(brief, "photo")).toBe("global");
+    expect(briefThemeScope(brief, "video")).toBe("unitaire");
+    // Rien d'ouvert : aucune portée affirmée.
+    expect(briefThemeScope(filledBrief("theme_hook"), "photo")).toBeNull();
+  });
+
+  it("lit les thèmes d'un brief d'avant comme la série vidéo", () => {
+    // `media` vide : les briefs écrits avant la séparation des deux séries ne
+    // doivent pas perdre leurs thèmes ni changer de sens en rechargeant.
+    const legacy = filledBrief("theme_hook", { themes: [{ ...theme(1), media: "" }] });
+    expect(filledThemesOf(legacy, "video")).toBe(1);
+    expect(filledThemesOf(legacy, "photo")).toBe(0);
+  });
+});
+
+describe("la phrase qui justifie la quantité", () => {
+  /*
+   * Le plafond doit se dire. Huit vidéos par mois et un tournage tous les trois
+   * mois demandent vingt-neuf vidéos ; on en propose vingt. Annoncer « +20 % de
+   * sécurité → 20 » aurait affirmé un calcul qui ne donne pas ce nombre, et la
+   * phrase est tout ce qui distingue une proposition d'une affirmation.
+   */
+  it("dit que le nombre a été ramené quand le plafond mord", () => {
+    const coverage = briefCoverage(context({ nextShootingOn: null, shootingEveryMonths: 3 }));
+    const suggestion = suggestedQuantity({ monthlyPublished: 8, coverage, media: "video" });
+    expect(suggestion.value).toBe(SUGGESTION_CAP.video);
+    expect(suggestion.explanation).toContain(`ramené à ${SUGGESTION_CAP.video}`);
+    expect(suggestion.explanation).not.toMatch(/de sécurité → 20$/);
+  });
+
+  it("annonce le calcul tel quel tant que le plafond ne mord pas", () => {
+    const coverage = briefCoverage(context({ nextShootingOn: null, shootingEveryMonths: 1 }));
+    const suggestion = suggestedQuantity({ monthlyPublished: 4, coverage, media: "video" });
+    expect(suggestion.explanation).toContain(`→ ${suggestion.value}`);
+    expect(suggestion.explanation).not.toContain("ramené");
+  });
 });
 
 describe("la complétude", () => {
@@ -225,9 +429,91 @@ describe("la complétude", () => {
     expect(reasons).toContain("thèmes attendus");
   });
 
+  it("demande d'abord ce qu'il faut produire, avant toute logistique", () => {
+    // « Ce que le propriétaire veut voir d'abord, c'est ce qu'il faut produire. »
+    const verdict = shootingBriefComplete(emptyBriefDraft("theme_hook"), context());
+    expect(verdict.missing[0]!.field).toBe("media");
+    expect(verdict.missing[0]!.reason).toContain("des photos, des vidéos, ou les deux");
+    // Une fois dit, le motif disparaît sans qu'on ait touché à l'adresse.
+    const said = shootingBriefComplete(
+      { ...emptyBriefDraft("theme_hook"), photosExpected: 0, videosExpected: 3 },
+      context(),
+    );
+    expect(said.missing.some((gap) => gap.field === "media")).toBe(false);
+  });
+
+  it("réclame un thème à la série photo, globalement ou photo par photo", () => {
+    // « En face de chaque photo qui sont demandées, tu peux demander un thème
+    // global ou un thème très précis par photo. »
+    const noThemes = filledBrief("theme_hook", { photosExpected: 6, themes: [theme(1), theme(2)] });
+    expect(shootingBriefComplete(noThemes, context()).missing.map((gap) => gap.reason).join(" | "))
+      .toContain("Les photos n’ont pas encore de thème");
+
+    const global = filledBrief("theme_hook", {
+      photosExpected: 6,
+      themes: [theme(1), theme(2), photoTheme(1, true)],
+    });
+    expect(shootingBriefComplete(global, context()).complete).toBe(true);
+
+    const perPhoto = filledBrief("theme_hook", {
+      photosExpected: 3,
+      themes: [theme(1), theme(2), photoTheme(1), photoTheme(2)],
+    });
+    const reasons = shootingBriefComplete(perPhoto, context()).missing.map((gap) => gap.reason).join(" | ");
+    expect(reasons).toContain("Thème par photo : 2 écrits sur 3, il en manque 1");
+  });
+
+  /*
+   * Le panneau par étapes ne range aucun thème dans une série : il n'a jamais
+   * posé la question. Réclamer une série photo sans distinction rendait
+   * définitivement incomplet tout brief photo rempli depuis la fiche du
+   * tournage — et la clôture du lundi bloque sur les briefs, donc la réunion
+   * n'aurait plus pu se fermer. Tous les briefs déjà enregistrés étaient dans ce
+   * cas.
+   */
+  it("ne réclame pas de série à un brief qui n'est pas passé par l'arbre", () => {
+    const panneau = filledBrief("theme_hook", {
+      photosExpected: 12,
+      videosExpected: 0,
+      themes: [
+        emptyTheme("a", { title: "Sujet A", hook: "Arrête de laver ta voiture en plein soleil, voilà pourquoi.", angle: "erreur_frequente", promise: "Tu sauras quand." }),
+        emptyTheme("b", { title: "Sujet B", hook: "Arrête de laver ta voiture en plein soleil, voilà pourquoi.", angle: "erreur_frequente", promise: "Tu sauras quand." }),
+        emptyTheme("c", { title: "Sujet C", hook: "Arrête de laver ta voiture en plein soleil, voilà pourquoi.", angle: "erreur_frequente", promise: "Tu sauras quand." }),
+      ],
+    });
+    const verdict = shootingBriefComplete(panneau, context());
+    expect(verdict.missing.map((gap) => gap.reason).join(" | "))
+      .not.toContain("Les photos n’ont pas encore de thème");
+    expect(verdict.complete).toBe(true);
+  });
+
+  /*
+   * Trente-six photos sont atteignables par la seule proposition, alors que ni
+   * l'écran ni l'action serveur n'acceptent plus de trente thèmes : « 30 écrits
+   * sur 36 » était un motif que personne ne pouvait satisfaire.
+   */
+  it("ne réclame jamais plus de thèmes par photo que le plafond n'en accepte", () => {
+    const themes = [theme(1), ...Array.from({ length: 29 }, (_, index) => photoTheme(index + 1))];
+    const brief = filledBrief("theme_hook", { photosExpected: 36, videosExpected: 1, themes });
+    const reasons = shootingBriefComplete(brief, context()).missing.map((gap) => gap.reason).join(" | ");
+    // Trente thèmes au total, dont un vidéo : la série photo ne peut en porter
+    // que vingt-neuf, et c'est ce qu'on lui demande — pas trente-six.
+    expect(reasons).not.toContain("sur 36");
+    expect(reasons).not.toContain("Thème par photo");
+    expect(shootingBriefComplete(brief, context()).complete).toBe(true);
+  });
+
+  it("marque la série de chaque motif, pour que l'arbre n'affiche que la sienne", () => {
+    const brief = filledBrief("theme_hook", { photosExpected: 6, themes: [theme(1), theme(2)] });
+    const photoGap = shootingBriefComplete(brief, context()).missing
+      .find((gap) => gap.reason.includes("Les photos n’ont pas encore de thème"));
+    expect(photoGap?.series).toBe("photo");
+  });
+
   it("renvoie chaque motif à l'étape où on le corrige", () => {
     const verdict = shootingBriefComplete(emptyBriefDraft("theme_hook"), context());
     const byField = new Map(verdict.missing.map((gap) => [gap.field, gap.step]));
+    expect(byField.get("media")).toBe("livrables");
     expect(byField.get("arrivalTime")).toBe("lieu");
     expect(byField.get("contactPhone")).toBe("lieu");
     expect(byField.get("constraints")).toBe("contraintes");

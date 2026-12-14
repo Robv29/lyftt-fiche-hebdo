@@ -64,6 +64,7 @@ export function ShootingPanel({
   desk,
   readOnly,
   defaultOpen = false,
+  flow = "panneau",
 }: {
   shooting: MeetingShooting;
   desk: ShootingBriefDesk;
@@ -76,6 +77,15 @@ export function ShootingPanel({
    * l'écran — un repli à ouvrir y serait un clic de plus pour rien.
    */
   defaultOpen?: boolean;
+  /**
+   * L'arbre en plein écran, le panneau par étapes ailleurs.
+   *
+   * Même composant, même action serveur, même règle : la forme est une
+   * propriété. En réunion on déroule la pensée une question à la fois ; sur la
+   * fiche du tournage on revient corriger un champ, et redérouler l'arbre pour
+   * changer une heure d'arrivée serait un calvaire.
+   */
+  flow?: "arbre" | "panneau";
 }) {
   const live = useMeetingLive();
 
@@ -88,6 +98,7 @@ export function ShootingPanel({
       exists={desk.record.exists}
       defaultOpen={defaultOpen}
       readOnly={readOnly}
+      flow={flow}
       onSaved={live
         ? (completeness) => live.reportBrief(shooting.lineId, {
             complete: completeness.complete,
@@ -145,7 +156,18 @@ export function ShootingLine({
           Tournage annulé : pas de brief, et il ne retient pas la clôture.
         </p>
       ) : desk ? (
-        <ShootingPanel shooting={shooting} desk={desk} readOnly={readOnly} defaultOpen={large}/>
+        <ShootingPanel
+          shooting={shooting}
+          desk={desk}
+          readOnly={readOnly}
+          defaultOpen={large}
+          /*
+           * `large` est vrai exactement quand le tournage est seul à l'écran,
+           * en réunion tenue : c'est là que l'arbre a du sens, et nulle part
+           * ailleurs. Une propriété de plus aurait dit deux fois la même chose.
+           */
+          flow={large ? "arbre" : "panneau"}
+        />
       ) : (
         /*
          * Ne devrait plus arriver : les briefs viennent du scan, qui échoue

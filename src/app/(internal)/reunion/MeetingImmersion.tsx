@@ -5,6 +5,7 @@ import { Icon } from "@/components/Icon";
 import { Portal } from "@/components/Portal";
 import { claimModalFloor, releaseModalFloor } from "@/components/modalFloor";
 import { useModalChrome } from "@/components/useModalChrome";
+import { REVIEW_CARD_ORDER } from "@/lib/domain/meeting-review-walk";
 import { SIGNAL_SCALE, type SignalLevel } from "@/lib/domain/meeting-signal";
 import {
   firstPendingFolder,
@@ -30,6 +31,7 @@ import { MeetingActions } from "./MeetingActions";
 import { useMeetingLive } from "./MeetingLive";
 import { MeetingSubjectLine } from "./MeetingSubjectLine";
 import { ShootingLine } from "./ShootingStep";
+import { NewClientStep } from "./NewClientStep";
 import { TeamNotes } from "./TeamNotes";
 import { WeekReview } from "./WeekReview";
 
@@ -267,6 +269,15 @@ function ImmersionSurface({
   const briefable = useMemo(() => shootings.filter((shooting) => !shooting.cancelled), [shootings]);
 
   const folders: MeetingFolder[] = useMemo(() => {
+    /*
+     * Les mesures de la semaine passée, une par une. `done: true` partout :
+     * rien ne s'y remplit, et un dossier « à traiter » aurait fait croire à du
+     * travail en attente dans la barre du bas. L'avancée revient alors au
+     * dossier suivant, ce qui est exactement ce qu'on veut ici.
+     */
+    if (stageKey === "mise_en_route") {
+      return REVIEW_CARD_ORDER.map((card) => ({ key: card, done: true }));
+    }
     if (stageKey === "clients") {
       return clientOrder.map((line) => ({ key: line.clientId, done: posed.has(line.clientId) }));
     }
@@ -620,9 +631,20 @@ function StageBody({
               </h2>
             </div>
           </div>
-          <WeekReview review={review} response={scan.response}/>
+          <WeekReview
+            review={review}
+            response={scan.response}
+            focus={REVIEW_CARD_ORDER[Math.min(cursor, REVIEW_CARD_ORDER.length - 1)]}
+          />
         </section>
 
+        {/*
+          Les actions de la dernière fois n'apparaissent que sur la première
+          mesure. Répétées sous chacune des sept, elles seraient devenues le
+          décor qu'on ne lit plus ; posées à la fin, elles auraient fermé le
+          moment sur une liste au lieu de la parole du client.
+        */}
+        {cursor === 0 && (
         <section className="section-card">
           <div className="section-card-header">
             <div>
@@ -643,6 +665,7 @@ function StageBody({
             mode="pointer"
           />
         </section>
+        )}
       </div>
     );
   }
@@ -664,6 +687,10 @@ function StageBody({
         <TeamNotes meetingId={meeting.id} team={team} load={review.load} large/>
       </div>
     );
+  }
+
+  if (stageKey === "nouveaux_clients") {
+    return <NewClientStep incomplete={workspace.incompleteDossiers} readOnly={meeting.status === "cloturee"}/>;
   }
 
   if (stageKey === "sujets") {

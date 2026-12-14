@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { SHOOTING_LINE_KEYS } from "@/lib/domain/budget";
 import { clientFormula, CLIENT_FORMULA_COLUMNS, type ClientFormulaRow } from "@/lib/domain/client-formula";
 import { buildClientHashtagLibrary, parseLyfttClientType, type LyfttClientType } from "@/lib/domain/hashtags";
 import {
@@ -119,6 +120,14 @@ function parseThemes(raw: unknown): ShootingBriefTheme[] {
       angle: text("angle"),
       promise: text("promise"),
       note: text("note"),
+      /*
+       * Série et portée, absentes des briefs écrits avant qu'on distingue les
+       * photos des vidéos. L'absence est rendue telle quelle : le domaine lit
+       * une série vide comme la série vidéo, qui était alors la seule — un
+       * brief déjà rempli ne change donc pas de sens en rechargeant la page.
+       */
+      media: row.media === "photo" || row.media === "video" ? row.media : "",
+      global: row.global === true,
     }];
   });
 }
@@ -229,6 +238,43 @@ export async function readShootingBriefs(
   }
 
   const clientById = new Map((clientsRead.data ?? []).map((row) => [row.id as string, row]));
+
+  /*
+   * Les dates des **autres** tournages de ces clients : c'est ce qui borne la
+   * période à produire.
+   *
+   * « Les quantités à produire pour tenir jusqu'au prochain shooting » n'a de
+   * sens qu'avec la date du prochain, et elle vit dans `client_budget_lines` —
+   * table fermée à la production par RLS. Lue donc avec la clé service, par le
+   * même chemin que la date du tournage courant : **après** la lecture sous RLS
+   * des clients, et bornée aux clients qu'elle a rendus. Aucune colonne de prix
+   * n'est demandée : un champ qu'on ne lit pas ne peut pas fuir.
+   *
+   * Un échec est silencieux et sans conséquence fausse : sans date, la règle de
+   * quantité retombe sur le rythme de tournage vendu, puis sur quatre semaines,
+   * et elle **le dit à l'écran**.
+   */
+  const accessibleClientIds = [...clientById.keys()];
+  const nextShootingByClient = new Map<string, string>();
+  if (accessibleClientIds.length > 0) {
+    const { data: otherLines, error: otherLinesError } = await createSupabaseAdminClient()
+      .from("client_budget_lines")
+      .select("client_id, performed_on, service_key")
+      .in("service_key", SHOOTING_LINE_KEYS)
+      .in("client_id", accessibleClientIds)
+      .not("performed_on", "is", null);
+    if (otherLinesError) {
+      console.error("[brief shooting] prochains tournages illisibles", otherLinesError.message);
+    }
+    for (const line of lines) {
+      const after = (otherLines ?? [])
+        .filter((row) => row.client_id === line.clientId)
+        .map((row) => String(row.performed_on).slice(0, 10))
+        .filter((date) => date > line.date)
+        .sort();
+      if (after.length > 0) nextShootingByClient.set(line.lineId, after[0]!);
+    }
+  }
   const briefByLine = new Map((briefsRead.data ?? []).map((row) => [row.budget_line_id as string, row]));
   const detailsByLine = new Map((shootingsRead.data ?? []).map((row) => [row.budget_line_id as string, row]));
 
@@ -292,6 +338,8 @@ export async function readShootingBriefs(
       leadName: (details?.lead_name as string | null) ?? null,
       monthlyVideos: Math.max(0, Math.trunc(Number(formula.cadence.video ?? 0)) || 0),
       monthlyPhotos: Math.max(0, Math.trunc(Number(formula.cadence.photo ?? 0)) || 0),
+      nextShootingOn: nextShootingByClient.get(line.lineId) ?? null,
+      shootingEveryMonths: formula.shooting?.everyMonths ?? null,
     };
 
     const material: BriefMaterial = {

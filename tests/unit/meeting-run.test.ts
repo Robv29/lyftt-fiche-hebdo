@@ -71,6 +71,7 @@ function review(overrides: Partial<MeetingClientReview> = {}): MeetingClientRevi
     correctionsTotal: overrides.correctionsTotal ?? 0,
     correctionsBefore: overrides.correctionsBefore ?? [],
     correctionsResent: overrides.correctionsResent ?? 0,
+    rating: overrides.rating ?? null,
     confirmedPublications: overrides.confirmedPublications ?? 0,
     publicationsNotSent: overrides.publicationsNotSent ?? 0,
     unconfirmedPublications: overrides.unconfirmedPublications ?? 0,
@@ -116,8 +117,16 @@ describe("les moments du déroulé", () => {
   it("partagent une étape à deux : la revue client et le côté équipe", () => {
     expect(meetingRunStage("clients").step).toBe("semaine_passee");
     expect(meetingRunStage("equipe").step).toBe("semaine_passee");
+    /*
+     * « Un nouveau client ? » s'ajoute à cette liste : ce n'est pas une des
+     * trois étapes déclarées de la réunion. Le test figeait trois moments hors
+     * étape ; il en fige maintenant quatre, parce qu'inscrire un client arrivé
+     * en cours de semaine n'est pas un travail à abattre sur la semaine passée,
+     * ni un sujet, ni un tournage — et surtout, cela ne doit jamais retenir la
+     * clôture : la plupart des lundis, personne n'est arrivé.
+     */
     expect(MEETING_RUN_STAGES.filter((stage) => stage.step === null).map((stage) => stage.key))
-      .toEqual(["mise_en_route", "decisions", "cloture"]);
+      .toEqual(["mise_en_route", "nouveaux_clients", "decisions", "cloture"]);
   });
 
   it("comptent les briefs comme le fil d'avancement, et non à leur façon", () => {
@@ -291,7 +300,8 @@ describe("ce que dit le bouton qui avance", () => {
     });
     expect(advance.label).toBe("Passer — on y reviendra si le temps le permet");
     expect(advance.skipping).toBe(true);
-    expect(advance.stage).toBe("sujets");
+    // Le moment qui suit le côté équipe est désormais « Un nouveau client ? ».
+    expect(advance.stage).toBe("nouveaux_clients");
   });
 
   it("ne parle pas de sauter un moment facultatif qui est fini", () => {
@@ -301,7 +311,7 @@ describe("ce que dit le bouton qui avance", () => {
       folders: [],
       cursor: 0,
     });
-    expect(advance.label).toBe("Passer aux sujets");
+    expect(advance.label).toBe("Passer aux nouveaux clients");
     expect(advance.skipping).toBe(false);
   });
 

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { clientFormula } from "@/lib/domain/client-formula";
+import { ANNOUNCED_RHYTHM_MAX } from "@/lib/domain/client-dossier";
 import { z } from "zod";
 import { createSupabaseServerClient, getCurrentProfile } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -457,9 +458,103 @@ export async function createOneShotClient(formData: FormData): Promise<ClientAct
   };
 }
 
+/**
+ * L'ajout express de la réunion : **le nom, et le rythme annoncé**.
+ *
+ * Le propriétaire l'a posé ainsi — « ça permet de l'ajouter rapidement avec les
+ * informations, on va dire, les plus basiques, juste le nom de client, le
+ * rythme à la limite, c'est tout ». Un onboarding de vingt champs au milieu
+ * d'une réunion ne se remplit pas : il se reporte, et le client disparaît.
+ *
+ * Ce que ce mode **relâche** par rapport à l'onboarding complet, et qui
+ * reviendra donc dans la liste de ce qui manque à la fiche : le logo, les
+ * contacts, l'activité, la ville et le code postal, la typologie, la clientèle
+ * cible, le ton, les mots-clés, les 5 hashtags, les réseaux, les jours de
+ * publication, le rythme vendu par média, le groupe WhatsApp et le community
+ * manager référent.
+ *
+ * Le rythme annoncé est rangé **à part** du rythme vendu (`monthlyCadence`) :
+ * personne n'a encore dit comment ces publications se répartissent entre
+ * photos, vidéos, stories et visuels, et le répartir au jugé aurait nourri les
+ * fiches hebdomadaires et les quantités du brief d'un chiffre que personne n'a
+ * vendu. Le brief d'un tournage dira donc honnêtement qu'il ne connaît pas le
+ * rythme de ce client — ce qui est exactement vrai.
+ */
+const sketchSchema = z.object({
+  name: z.string().trim()
+    .min(2, "Le nom du client est requis.")
+    .max(120, "Nom de client trop long (120 caractères maximum)."),
+  announcedMonthlyPublications: z.coerce.number()
+    .int("Indiquez un nombre entier de publications par mois.")
+    .min(1, "Indiquez au moins une publication par mois.")
+    .max(ANNOUNCED_RHYTHM_MAX, "Rythme trop élevé : vérifiez la saisie."),
+});
+
+/** Un slug libre pour ce nom. Un slug déjà pris est suffixé, pas refusé. */
+async function reserveSlug(
+  admin: ReturnType<typeof createSupabaseAdminClient>,
+  name: string,
+): Promise<{ slug: string } | { error: string }> {
+  const slug = slugify(name);
+  const { data: taken, error } = await admin.from("clients").select("id").eq("slug", slug).maybeSingle();
+  if (error) return { error: error.message };
+  return { slug: taken ? `${slug}-${Date.now().toString(36).slice(-4)}` : slug };
+}
+
+async function createClientSketch(formData: FormData): Promise<ClientActionResult> {
+  const parsed = sketchSchema.safeParse({
+    name: formData.get("name"),
+    announcedMonthlyPublications: formData.get("announcedMonthlyPublications"),
+  });
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: parsed.error.issues[0]?.message ?? "Formulaire invalide.",
+      fieldErrors: fieldErrorsFrom(parsed.error),
+    };
+  }
+
+  const admin = createSupabaseAdminClient();
+  const reserved = await reserveSlug(admin, parsed.data.name);
+  if ("error" in reserved) return { ok: false, message: `Création impossible : ${reserved.error}` };
+
+  const { data: client, error } = await admin
+    .from("clients")
+    .insert({
+      name: sanitizeText(parsed.data.name, 120),
+      slug: reserved.slug,
+      notes: JSON.stringify({ announcedMonthlyPublications: parsed.data.announcedMonthlyPublications }),
+    })
+    .select("id")
+    .single();
+
+  if (error || !client) {
+    return { ok: false, message: `Client non créé : ${error?.message ?? "erreur"}` };
+  }
+
+  revalidatePath("/clients");
+  revalidatePath("/reunion");
+  revalidatePath("/");
+  return {
+    ok: true,
+    message: `${parsed.data.name} est ajouté. Sa fiche reste à compléter : elle est signalée dans Clients.`,
+    clientId: client.id,
+  };
+}
+
 export async function createClient(formData: FormData): Promise<ClientActionResult> {
   const profile = await requireEditorial();
   if (!profile) return { ok: false, message: "Action non autorisée." };
+
+  /*
+   * Deux formes de création, **une seule action**. Le mode est une donnée du
+   * formulaire, pas une seconde action jumelle : deux actions auraient fini par
+   * diverger — l'une assainissant le nom, l'autre non, l'une suffixant le slug,
+   * l'autre tombant sur un conflit en réunion.
+   */
+  if (formData.get("mode") === "esquisse") {
+    return createClientSketch(formData);
+  }
 
   const parsed = clientSchema.safeParse(clientFormValues(formData));
 
@@ -498,13 +593,11 @@ export async function createClient(formData: FormData): Promise<ClientActionResu
 
   const notes = JSON.stringify(clientSettings(input, hashtags));
 
-  // Un slug déjà pris est suffixé plutôt que de faire échouer la création.
-  let slug = slugify(input.name);
-  const { data: taken, error: slugError } = await admin.from("clients").select("id").eq("slug", slug).maybeSingle();
-  if (slugError) {
-    return { ok: false, message: `Création impossible : ${slugError.message}` };
+  const reserved = await reserveSlug(admin, input.name);
+  if ("error" in reserved) {
+    return { ok: false, message: `Création impossible : ${reserved.error}` };
   }
-  if (taken) slug = `${slug}-${Date.now().toString(36).slice(-4)}`;
+  const slug = reserved.slug;
 
   const { data: client, error } = await admin
     .from("clients")

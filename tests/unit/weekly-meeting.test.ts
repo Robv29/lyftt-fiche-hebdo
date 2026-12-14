@@ -67,6 +67,7 @@ function facts(overrides: Partial<MeetingClientFacts> = {}): MeetingClientFacts 
     corrections: overrides.corrections ?? [],
     correctionsTotal: overrides.correctionsTotal ?? 0,
     correctionsBefore: overrides.correctionsBefore ?? [],
+    rating: overrides.rating ?? null,
     confirmedPublications: overrides.confirmedPublications ?? 0,
     publicationsNotSent: overrides.publicationsNotSent ?? 0,
     unconfirmedPublications: overrides.unconfirmedPublications ?? 0,
@@ -713,9 +714,62 @@ describe("les chiffres qui servent à décider", () => {
     expect(load[load.length - 1].key).toBeNull();
   });
 
-  it("ne cite aucun montant, et n'importe aucune mesure du tableau de bord", () => {
+  it("ne cite aucun montant, et n'importe aucune mesure financière", () => {
     const serialized = JSON.stringify(stats());
-    expect(serialized).not.toMatch(/€|euro|budget|satisfaction|health/i);
+    /*
+     * « satisfaction » a quitté cette liste : le propriétaire l'a demandée
+     * nommément dans la réunion. Les montants, le budget et la note de santé,
+     * eux, n'y entrent toujours pas — c'est la part de cette garde qui tient.
+     */
+    expect(serialized).not.toMatch(/€|euro|budget|health/i);
+  });
+
+  it("ne donne une moyenne de satisfaction que si quelqu'un a noté, et nomme les mécontents", () => {
+    const vide = stats().satisfaction;
+    // Une fiche validée (Alpha), aucune note : surtout pas un zéro.
+    expect(vide).toMatchObject({ percentage: null, answers: 0, eligible: 1, unhappyClients: [] });
+
+    const noted = meetingReviewStats(
+      [
+        facts({
+          clientId: "c1",
+          clientName: "Alpha",
+          sheet: { id: "s1", sentAt: null, sentOnTime: true, approved: true },
+          rating: { score: 1, comment: "Trop de retouches" },
+        }),
+        facts({
+          clientId: "c2",
+          clientName: "Bêta",
+          sheet: { id: "s2", sentAt: null, sentOnTime: true, approved: true },
+          rating: { score: 3, comment: null },
+        }),
+      ],
+      { load: [], openActions: [], today: "2026-12-14", motifWeeks: 2 },
+    ).satisfaction;
+
+    expect(noted).toMatchObject({ answers: 2, eligible: 2, responseRate: 100, percentage: 50 });
+
+    /*
+     * Une fiche notée compte dans le dénominateur même si elle n'est plus
+     * marquée validée : renvoyer une version chez le client remet
+     * `approved_at` à nul alors que la note, elle, reste. Sans ce rattrapage,
+     * l'écran annonçait « 1 réponse sur 0 fiche validée ».
+     */
+    const reopened = meetingReviewStats(
+      [
+        facts({
+          clientId: "c1",
+          clientName: "Alpha",
+          sheet: { id: "s1", sentAt: null, sentOnTime: true, approved: false },
+          rating: { score: 3, comment: null },
+        }),
+      ],
+      { load: [], openActions: [], today: "2026-12-14", motifWeeks: 2 },
+    ).satisfaction;
+    expect(reopened).toMatchObject({ answers: 1, eligible: 1, responseRate: 100 });
+    expect(noted.unhappyClients).toEqual([
+      { clientName: "Alpha", score: 1, comment: "Trop de retouches" },
+    ]);
   });
 });
 

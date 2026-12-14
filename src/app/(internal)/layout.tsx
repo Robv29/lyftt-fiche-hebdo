@@ -9,6 +9,7 @@ import { PRODUCTION_LEAD_ROLES } from "@/lib/domain/production-board";
 import { countUnclassifiedShootings } from "@/lib/shootings/query";
 import { readWeeklyAdviceForPopup } from "@/lib/internal/weekly-advice-read";
 import { readLatePublications } from "@/lib/internal/late-publications-read";
+import { readIncompleteDossiers } from "@/lib/internal/client-dossier-read";
 import { readMeetingAlert } from "@/lib/internal/weekly-meeting-read";
 import { isMeetingDay, meetingAlertActive } from "@/lib/domain/weekly-meeting";
 import { WeeklyAdvicePopup } from "./WeeklyAdvicePopup";
@@ -320,6 +321,44 @@ export default async function InternalLayout({
     : null;
 
   /*
+   * Le point rouge des fiches à compléter.
+   *
+   * Demandé par le propriétaire pour l'ajout express de la réunion : « ça
+   * mettra un point rouge dans le côté client pour que du coup le chef de
+   * projet vienne remplir complètement la fiche ». Il ne sert pas qu'à cela —
+   * un client passé de ponctuel en gestion n'a ni rythme ni jours de
+   * publication, et la même pastille le dit.
+   *
+   * Un point, pas un compteur : le geste est le même qu'il y en ait un ou cinq,
+   * et le compte se lit dans le libellé, au survol et par le lecteur d'écran.
+   * La lecture est bornée par RLS, et une lecture en échec rend une liste vide
+   * — une pastille muette est un désagrément, un écran blanc est une panne.
+   */
+  /*
+   * La pastille ne s'allume que pour ceux qui peuvent remplir la fiche.
+   *
+   * Remplir un client demande `is_staff_lead()` — direction et responsables de
+   * production. Un commercial, lui, **voit** tous les clients de l'agence en
+   * lecture : il aurait reçu un point rouge comptant des dossiers de tout le
+   * portefeuille qu'il n'a pas le droit de compléter, c'est-à-dire exactement la
+   * pastille qu'on apprend à ignorer. La lecture elle-même est économisée du
+   * même coup, sur chaque navigation.
+   */
+  const canFillDossiers = profile.role === "super_admin" || profile.role === "production_manager";
+  const incompleteDossiers = canFillDossiers
+    ? await readIncompleteDossiers().catch((error: unknown) => {
+        console.error("[pastille fiches à compléter] lecture impossible", error);
+        return [];
+      })
+    : [];
+  const dossierAlert = incompleteDossiers.length > 0
+    ? {
+        label: `${incompleteDossiers.length} fiche${incompleteDossiers.length > 1 ? "s" : ""} client${incompleteDossiers.length > 1 ? "s" : ""} à compléter`,
+        tone: "decision" as const,
+      }
+    : null;
+
+  /*
    * Pastille de la réunion du lundi.
    *
    * Rouge — le ton « decision » — et non une échéance qui approche : la réunion
@@ -385,7 +424,7 @@ export default async function InternalLayout({
   const links: NavEntry[] = profile.role === "commercial"
     ? [
         { href: "/implantations", label: "Nos implantations", icon: "map", badge: null },
-        { href: "/clients", label: "Clients", icon: "users", badge: null },
+        { href: "/clients", label: "Clients", icon: "users", badge: null, alert: dossierAlert },
       ]
     : isProduction
     ? [{ href: "/production", label: "Corrections clients", icon: "layers", badge: productionBadge, alert: productionAlert }]
@@ -403,7 +442,7 @@ export default async function InternalLayout({
           : []),
         { href: "/publications", label: "Publications", icon: "send", badge: null },
         { href: "/fiches", label: "Planning", icon: "calendar", badge: null },
-        { href: "/clients", label: "Clients", icon: "users", badge: null },
+        { href: "/clients", label: "Clients", icon: "users", badge: null, alert: dossierAlert },
         ...(managesProduction
           ? [{ href: "/transmission", label: "Transmission client", icon: "send", badge: pendingTransmissions ?? 0 }]
           : []),

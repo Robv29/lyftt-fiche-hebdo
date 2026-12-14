@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Icon } from "@/components/Icon";
-import { SIGNAL_SCALE, countSignal } from "@/lib/domain/meeting-signal";
+import { SIGNAL_SCALE, countSignal, type SignalLevel } from "@/lib/domain/meeting-signal";
 import { appRoleLabel } from "@/lib/domain/types";
 import type { AppRole } from "@/lib/domain/types";
 import type { MeetingPersonLoad } from "@/lib/domain/weekly-meeting";
@@ -71,21 +71,56 @@ function LoadLine({ load }: { load: MeetingPersonLoad | null }) {
     );
   }
   const behind = load.overdue + load.overdueActions;
-  const style = SIGNAL_SCALE[countSignal(behind, 1)];
-  const parts = [
-    load.orders > 0 ? `${load.orders} commande${load.orders > 1 ? "s" : ""} due${load.orders > 1 ? "s" : ""}` : null,
-    load.onTime > 0 ? `${load.onTime} rendue${load.onTime > 1 ? "s" : ""} à l’heure` : null,
-    load.late > 0 ? `${load.late} rendue${load.late > 1 ? "s" : ""} en retard` : null,
-    load.pending > 0 ? `${load.pending} en cours` : null,
-    load.openActions > 0 ? `${load.openActions} action${load.openActions > 1 ? "s" : ""} ouverte${load.openActions > 1 ? "s" : ""}` : null,
-  ].filter(Boolean);
+  /*
+   * Ce qui a été rendu en retard compte dans l'état de la ligne.
+   *
+   * `behind` ne compte que ce qui n'est pas encore rendu. Une commande livrée
+   * avec trois jours de retard sortait donc la ligne en vert, « 1 rendue en
+   * retard » écrit de la même couleur que « 2 rendues à l'heure » — le retard
+   * passait inaperçu précisément là où on en parle.
+   */
+  const style = SIGNAL_SCALE[countSignal(behind + load.late, 1)];
+
+  /*
+   * Chaque fait porte sa propre couleur, plutôt qu'une teinte unique sur toute
+   * la ligne : à l'heure en vert, en retard en rouge, le reste en neutre. Le
+   * mot reste explicite, donc la couleur n'est jamais le seul porteur.
+   */
+  type LoadFact = { text: string; tone?: SignalLevel };
+  const parts: LoadFact[] = ([
+    load.orders > 0
+      ? { text: `${load.orders} commande${load.orders > 1 ? "s" : ""} due${load.orders > 1 ? "s" : ""}` }
+      : null,
+    load.onTime > 0
+      ? { text: `${load.onTime} rendue${load.onTime > 1 ? "s" : ""} à l’heure`, tone: "ok" as const }
+      : null,
+    load.late > 0
+      ? { text: `${load.late} rendue${load.late > 1 ? "s" : ""} en retard`, tone: "alert" as const }
+      : null,
+    load.pending > 0 ? { text: `${load.pending} en cours` } : null,
+    load.openActions > 0
+      ? { text: `${load.openActions} action${load.openActions > 1 ? "s" : ""} ouverte${load.openActions > 1 ? "s" : ""}` }
+      : null,
+  ] as (LoadFact | null)[]).filter((part): part is LoadFact => part !== null);
 
   return (
     <p className={`mt-0.5 flex flex-wrap items-center gap-1 text-xs ${style.text}`}>
       <Icon name={style.icon} className="h-3 w-3 shrink-0"/>
       <span>
-        {parts.join(" · ")}
-        {behind > 0 && <strong> · {behind} en retard</strong>}
+        {parts.map((part, index) => (
+          <span key={part.text}>
+            {index > 0 && <span className="text-ink-faint"> · </span>}
+            <span className={part.tone ? `font-semibold ${SIGNAL_SCALE[part.tone].text}` : "text-ink-soft"}>
+              {part.text}
+            </span>
+          </span>
+        ))}
+        {behind > 0 && (
+          <strong className={SIGNAL_SCALE.alert.text}>
+            <span className="text-ink-faint"> · </span>
+            {behind} en retard
+          </strong>
+        )}
       </span>
     </p>
   );

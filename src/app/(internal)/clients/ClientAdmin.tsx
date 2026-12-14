@@ -28,6 +28,8 @@ import {
 } from "@/lib/domain/hashtags";
 import { WEEKDAY_LABELS } from "@/lib/domain/planning";
 import { formatEuros } from "@/lib/domain/budget";
+import { SIGNAL_SCALE } from "@/lib/domain/meeting-signal";
+import { clientDossierLine } from "@/lib/domain/client-dossier";
 
 type FieldErrors = Record<string, string> | undefined;
 
@@ -79,6 +81,14 @@ interface ClientRow {
   cadenceLabel: string;
   /** Montant mensuel de la formule, en centimes. Nul hors direction. */
   monthlyCostCents: number | null;
+  /**
+   * Ce qui manque à la fiche, en français, déduit des champs vides.
+   *
+   * Vide = fiche complète. C'est ce qui allume le point rouge de la barre, et
+   * c'est ici qu'on lit **quoi** remplir : une pastille qui ne dit pas ce
+   * qu'elle réclame envoie ouvrir vingt champs pour en trouver un.
+   */
+  dossierGaps: string[];
   contractStartDate: string | null;
   contractEndDate: string | null;
   pauseStartDate: string | null;
@@ -659,6 +669,17 @@ export function ClientAdmin({
                 {client.monthlyCostCents !== null && (
                   <p className="mt-1.5 text-xs font-semibold text-[#0b5e9f]">
                     {formatEuros(client.monthlyCostCents)} par mois
+                  </p>
+                )}
+                {/*
+                  La fiche esquissée en réunion : deux champs suffisaient pour
+                  ne pas perdre le client, le reste se remplit ici. Le mot est
+                  écrit à côté de la couleur — jamais la couleur seule.
+                */}
+                {client.dossierGaps.length > 0 && (
+                  <p className={`mt-2 flex items-start gap-1.5 text-xs leading-relaxed ${SIGNAL_SCALE.alert.text}`}>
+                    <Icon name={SIGNAL_SCALE.alert.icon} className="mt-0.5 h-3.5 w-3.5 shrink-0"/>
+                    <span>{clientDossierLine(client.dossierGaps)}</span>
                   </p>
                 )}
               </>}

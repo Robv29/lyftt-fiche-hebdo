@@ -333,6 +333,80 @@ export const BRIEF_LIMITS = {
  */
 export const HOOK_MIN_LENGTH = 20;
 
+/**
+ * Ce qu'un tournage doit produire : des photos, des vidéos, ou les deux.
+ *
+ * C'est la **première** question du brief, et le propriétaire l'a mise là :
+ * « le but du jeu, c'est que tu mettes donc ce qui est attendu pour le
+ * shooting, est-ce qu'il y a des photos ou des vidéos ». Tout ce qui suit en
+ * dépend — les quantités à tenir, les thèmes à écrire, et jusqu'au compte de
+ * thèmes attendu.
+ *
+ * Rien n'est rangé en base pour cela, et c'est voulu : les deux comptes à
+ * livrer le disent déjà. Une colonne de plus aurait pu contredire les comptes —
+ * « vidéo seule » avec douze photos à livrer est un brief qui ment.
+ */
+export const BRIEF_MEDIA = ["photo", "video", "photo_video"] as const;
+export type BriefMedia = (typeof BRIEF_MEDIA)[number];
+
+export const BRIEF_MEDIA_LABELS: Record<BriefMedia, string> = {
+  photo: "Des photos",
+  video: "Des vidéos",
+  photo_video: "Les deux",
+};
+
+/** Ce que chaque choix engage, dit en une ligne sous le bouton. */
+export const BRIEF_MEDIA_HINTS: Record<BriefMedia, string> = {
+  photo: "Une série de photos, sans vidéo.",
+  video: "Des vidéos, sans photo à livrer.",
+  photo_video: "Une série de photos et des vidéos.",
+};
+
+/**
+ * Ce que ce brief demande de produire, lu dans les deux comptes.
+ *
+ * Nul tant que rien n'est décidé : « zéro photo » est une décision, « pas
+ * encore dit » n'en est pas une, et le brief distingue déjà les deux partout
+ * ailleurs.
+ */
+export function briefMediaOf(brief: Pick<ShootingBriefDraft, "photosExpected" | "videosExpected">): BriefMedia | null {
+  const photos = brief.photosExpected;
+  const videos = brief.videosExpected;
+  if (photos === null && videos === null) return null;
+  const wantsPhotos = (photos ?? 0) > 0;
+  const wantsVideos = (videos ?? 0) > 0;
+  if (wantsPhotos && wantsVideos) return "photo_video";
+  if (wantsPhotos) return "photo";
+  if (wantsVideos) return "video";
+  // Les deux comptes à zéro : une saisie, mais rien à produire. Rien à dire.
+  return null;
+}
+
+/** Le média demande-t-il des photos ? des vidéos ? */
+export function mediaWantsPhotos(media: BriefMedia): boolean {
+  return media === "photo" || media === "photo_video";
+}
+export function mediaWantsVideos(media: BriefMedia): boolean {
+  return media === "video" || media === "photo_video";
+}
+
+/**
+ * Un thème pour toute la série, ou un thème par unité.
+ *
+ * « En face de chaque photo qui sont demandées, tu peux demander un thème
+ * global ou un thème très précis par photo. Pour les vidéos, tu demandes ce
+ * qu'il faut comme thème très précis ou des sujets globaux. » La portée est
+ * donc une vraie question posée à l'équipe, pas un réglage : elle change ce
+ * qu'on attend — un seul sujet tenu sur toute la série, ou autant de sujets que
+ * d'unités à livrer.
+ *
+ * Elle n'est pas rangée en base non plus : elle se lit dans les thèmes eux-mêmes
+ * (`global`), ce qui évite qu'un réglage affirme « global » pendant que six
+ * thèmes précis dorment à côté.
+ */
+export const THEME_SCOPES = ["global", "unitaire"] as const;
+export type ThemeScope = (typeof THEME_SCOPES)[number];
+
 /** Un thème, ou un plan coché : la même ligne, selon la famille. */
 export interface ShootingBriefTheme {
   /** Identifiant stable côté écran — réordonner ne doit pas réécrire les clés. */
@@ -347,10 +421,45 @@ export interface ShootingBriefTheme {
   promise: string;
   /** Famille « lieu & récit » : la consigne de tournage de ce plan. */
   note: string;
+  /**
+   * La série dont ce thème relève : `photo` ou `video`.
+   *
+   * Vide pour les briefs écrits avant que les deux séries soient distinguées :
+   * ils sont alors lus comme la série vidéo, qui était la seule. C'est ce qui
+   * permet de poser la question séparément aux photos et aux vidéos sans
+   * réécrire un seul brief déjà rempli.
+   */
+  media: "photo" | "video" | "";
+  /** Vrai quand ce thème couvre toute la série : il n'y en a qu'un. */
+  global: boolean;
 }
 
 export function emptyTheme(id: string, overrides: Partial<ShootingBriefTheme> = {}): ShootingBriefTheme {
-  return { id, title: "", hook: "", angle: "", promise: "", note: "", ...overrides };
+  return { id, title: "", hook: "", angle: "", promise: "", note: "", media: "", global: false, ...overrides };
+}
+
+/**
+ * Les thèmes d'une série.
+ *
+ * La série vidéo ramasse les thèmes sans série déclarée : ce sont les briefs
+ * d'avant, où les thèmes portaient déjà les vidéos. Les compter ailleurs les
+ * aurait fait disparaître des comptes d'un brief en cours.
+ */
+export function briefThemesOf(
+  brief: Pick<ShootingBriefDraft, "themes">,
+  media: "photo" | "video",
+): ShootingBriefTheme[] {
+  return brief.themes.filter((theme) => (media === "photo" ? theme.media === "photo" : theme.media !== "photo"));
+}
+
+/** La portée choisie pour une série, lue dans ses thèmes. Nulle si rien n'est ouvert. */
+export function briefThemeScope(
+  brief: Pick<ShootingBriefDraft, "themes">,
+  media: "photo" | "video",
+): ThemeScope | null {
+  const themes = briefThemesOf(brief, media);
+  if (themes.length === 0) return null;
+  return themes.some((theme) => theme.global) ? "global" : "unitaire";
 }
 
 /** Le brief tel qu'il se saisit et tel qu'il se range. */
@@ -417,10 +526,240 @@ export interface ShootingBriefContext {
   monthlyVideos: number;
   /** Photos vendues par mois. Même usage. */
   monthlyPhotos: number;
+  /**
+   * Date civile du **prochain tournage du même client**, si elle est posée.
+   *
+   * C'est elle qui borne la période à tenir : produire « jusqu'au prochain
+   * tournage » n'a de sens que si l'on sait quand il tombe. Nulle quand aucune
+   * date n'est calée — et l'écran le dit alors, plutôt que de deviner.
+   */
+  nextShootingOn: string | null;
+  /**
+   * Rythme de tournage vendu : un tournage tous les N mois. Nul si rien n'est
+   * vendu. Sert de repli quand aucune date n'est posée.
+   */
+  shootingEveryMonths: number | null;
 }
 
 // ---------------------------------------------------------------------------
-// 4. Le compte attendu — « ton travail, c'est de pousser »
+// 4. Les quantités à produire — « pour tenir jusqu'au prochain shooting »
+// ---------------------------------------------------------------------------
+
+/**
+ * La marge de sécurité, **écrite une seule fois**.
+ *
+ * Le propriétaire a dit « un petit ratio de 10 % supplémentaire ou 20 % de
+ * sécurité ». On prend 20 % : un tournage raté se rattrape en reprogrammant une
+ * journée chez le client, ce qui coûte infiniment plus cher qu'une vidéo de
+ * trop. La constante est nommée et seule de son espèce — passer à 10 % est le
+ * changement d'un chiffre, ici, et nulle part ailleurs.
+ */
+export const BRIEF_SAFETY_MARGIN = 0.2;
+
+/** Semaines par mois, en moyenne : 52 semaines pour 12 mois. */
+const WEEKS_PER_MONTH = 52 / 12;
+
+/**
+ * Période retenue quand rien n'est connu : quatre semaines.
+ *
+ * Ce n'est pas une devinette silencieuse — l'écran et le PDF disent d'où vient
+ * la période, et celle-ci s'annonce comme un repli.
+ */
+export const DEFAULT_COVERAGE_WEEKS = 4;
+
+/**
+ * Plafond de la **proposition** — un brief n'est pas un planning.
+ *
+ * Il borne ce que l'application propose, jamais ce que l'équipe saisit : si un
+ * tournage doit vraiment sortir quarante vidéos, elle les écrit. Mais une
+ * proposition à quarante vidéos ne serait pas lue comme une proposition, elle
+ * serait lue comme une erreur — et elle en serait une neuf fois sur dix.
+ */
+export const SUGGESTION_CAP = { photo: 60, video: 20 } as const;
+
+/** D'où vient la période couverte : c'est dit, jamais deviné en silence. */
+export type CoverageSource = "prochain_tournage" | "rythme_vendu" | "defaut";
+
+export interface BriefCoverage {
+  /** Nombre de semaines à tenir, arrondi pour l'affichage. */
+  weeks: number;
+  source: CoverageSource;
+  /** « prochain tournage dans 4 semaines », ou ce qui en tient lieu. */
+  label: string;
+}
+
+function daysBetween(from: string, to: string): number {
+  const start = Date.parse(`${from}T12:00:00Z`);
+  const end = Date.parse(`${to}T12:00:00Z`);
+  if (Number.isNaN(start) || Number.isNaN(end)) return 0;
+  return Math.round((end - start) / 86_400_000);
+}
+
+/**
+ * La période à tenir : d'ici au prochain tournage.
+ *
+ * Trois sources, dans cet ordre, et chacune se nomme à l'écran :
+ *
+ * 1. **le prochain tournage du même client**, quand une date est posée. C'est
+ *    la seule vraie réponse : produire « pour tenir » veut dire tenir jusque-là.
+ * 2. **le rythme de tournage vendu** (un tournage tous les N mois), faute de
+ *    date. Le client a acheté une fréquence ; en l'absence de date calée, c'est
+ *    elle qui dit quand on revient.
+ * 3. **quatre semaines**, et c'est un repli assumé — dit comme tel, parce qu'un
+ *    repli muet se prend pour une mesure.
+ */
+export function briefCoverage(context: Pick<
+  ShootingBriefContext,
+  "date" | "nextShootingOn" | "shootingEveryMonths"
+>): BriefCoverage {
+  if (context.nextShootingOn && context.nextShootingOn > context.date) {
+    const days = daysBetween(context.date, context.nextShootingOn);
+    const weeks = Math.max(1, Math.round(days / 7));
+    return {
+      weeks,
+      source: "prochain_tournage",
+      label: `prochain tournage dans ${weeks} semaine${weeks > 1 ? "s" : ""}`,
+    };
+  }
+
+  const everyMonths = context.shootingEveryMonths;
+  if (everyMonths && Number.isInteger(everyMonths) && everyMonths > 0) {
+    const weeks = Math.max(1, Math.round(everyMonths * WEEKS_PER_MONTH));
+    return {
+      weeks,
+      source: "rythme_vendu",
+      label: everyMonths === 1
+        ? "aucune date posée, un tournage vendu chaque mois"
+        : `aucune date posée, un tournage vendu tous les ${everyMonths} mois`,
+    };
+  }
+
+  return {
+    weeks: DEFAULT_COVERAGE_WEEKS,
+    source: "defaut",
+    label: `aucune date ni rythme de tournage connu, on tient ${DEFAULT_COVERAGE_WEEKS} semaines`,
+  };
+}
+
+export interface BriefQuantitySuggestion {
+  /** La quantité proposée, déjà majorée de la sécurité. */
+  value: number;
+  /** Le rythme vendu est-il connu ? Faux : on ne prétend pas savoir. */
+  known: boolean;
+  /**
+   * « 4 vidéos par mois, prochain tournage dans 4 semaines, +20 % de sécurité
+   * → 5 ». Une ligne, lue sous le curseur.
+   */
+  explanation: string;
+}
+
+/**
+ * Combien produire d'un média pour tenir jusqu'au prochain tournage.
+ *
+ * Le calcul est celui que le propriétaire a dicté, et il tient en trois temps :
+ *
+ * 1. **le besoin** = rythme de publication vendu × la période. Un client à
+ *    quatre vidéos par mois dont le prochain tournage tombe dans quatre
+ *    semaines a besoin d'un mois de matière, soit quatre vidéos.
+ * 2. **la sécurité** = +20 %, arrondie au supérieur, et **au moins +1**. Les
+ *    20 % seuls ne donnent rien en dessous de cinq unités — 1,2 s'arrondit à 2,
+ *    mais 4,8 s'arrondirait à 5 et 2,4 à 3, tandis que 1 × 1,2 = 1,2 donnerait 2
+ *    par chance. Le « +1 » rend la marge réelle sur les petits comptes, qui sont
+ *    la majorité : une vidéo de rab se garde pour la semaine suivante, une
+ *    vidéo manquante se retourne en journée de tournage.
+ * 3. **les bornes** : au moins 1 pour un média demandé — on ne part pas filmer
+ *    zéro vidéo quand on a dit qu'on en voulait —, et le plafond de la
+ *    proposition.
+ *
+ * Rien de vendu, aucun rythme connu : la proposition tombe à 1 et `known` dit
+ * **faux**. L'écran affiche alors « à vous de dire combien » plutôt qu'un
+ * nombre qui aurait l'air d'une mesure. C'est le cas du client tout neuf, ajouté
+ * le matin même dans la réunion.
+ */
+export function suggestedQuantity(input: {
+  /** Rythme de publication vendu pour ce média, par mois. */
+  monthlyPublished: number;
+  coverage: BriefCoverage;
+  /** Nom du média, pour la phrase et pour le plafond. */
+  media: "photo" | "video";
+}): BriefQuantitySuggestion {
+  const unit = input.media === "photo" ? "photo" : "vidéo";
+  const cap = SUGGESTION_CAP[input.media];
+  const monthly = Number.isFinite(input.monthlyPublished) ? Math.max(0, Math.trunc(input.monthlyPublished)) : 0;
+
+  if (monthly <= 0) {
+    return {
+      value: 1,
+      known: false,
+      explanation: `Aucun rythme de publication vendu connu pour ce client : à vous de dire combien de ${unit}s il faut.`,
+    };
+  }
+
+  const need = Math.ceil((monthly * input.coverage.weeks) / WEEKS_PER_MONTH);
+  const withMargin = Math.ceil(need * (1 + BRIEF_SAFETY_MARGIN));
+  const wanted = Math.max(1, withMargin, need + 1);
+  const value = Math.min(cap, wanted);
+
+  /*
+   * Quand le plafond mord, la phrase le dit.
+   *
+   * Huit vidéos par mois et un tournage tous les trois mois demandent
+   * vingt-neuf vidéos ; on en propose vingt. Écrire « +20 % de sécurité → 20 »
+   * aurait annoncé un calcul qui ne donne pas ce nombre, et la phrase est tout
+   * ce qui distingue ici une proposition d'une affirmation.
+   */
+  const reason = value < wanted
+    ? `${monthly} ${unit}${monthly > 1 ? "s" : ""} par mois, ${input.coverage.label}, `
+      + `+${Math.round(BRIEF_SAFETY_MARGIN * 100)} % de sécurité → ${wanted}, ramené à ${value} : `
+      + `au-delà, un tournage ne tient plus la journée`
+    : `${monthly} ${unit}${monthly > 1 ? "s" : ""} par mois, ${input.coverage.label}, `
+      + `+${Math.round(BRIEF_SAFETY_MARGIN * 100)} % de sécurité → ${value}`;
+
+  return { value, known: true, explanation: reason };
+}
+
+export interface BriefQuantityPlan {
+  coverage: BriefCoverage;
+  photos: BriefQuantitySuggestion;
+  videos: BriefQuantitySuggestion;
+}
+
+/**
+ * Les deux propositions d'un tournage, calculées une fois.
+ *
+ * L'écran du brief, le compte de thèmes attendu et le récapitulatif du cadreur
+ * lisent tous celle-ci : deux calculs auraient proposé cinq vidéos à l'écran et
+ * en auraient attendu quatre à l'étape des thèmes.
+ */
+export function briefQuantityPlan(context: ShootingBriefContext): BriefQuantityPlan {
+  const coverage = briefCoverage(context);
+  return {
+    coverage,
+    photos: suggestedQuantity({ monthlyPublished: context.monthlyPhotos, coverage, media: "photo" }),
+    videos: suggestedQuantity({ monthlyPublished: context.monthlyVideos, coverage, media: "video" }),
+  };
+}
+
+/**
+ * Les deux comptes tels qu'ils se posent quand on choisit ce qu'il faut
+ * produire.
+ *
+ * Le média demandé reçoit la proposition, l'autre reçoit **zéro et non nul** :
+ * « vidéo seule » est une décision, et la règle de complétude doit la lire comme
+ * telle plutôt que de réclamer un nombre de photos qu'on vient d'exclure.
+ */
+export function quantitiesForMedia(
+  media: BriefMedia,
+  plan: BriefQuantityPlan,
+): { photosExpected: number; videosExpected: number } {
+  return {
+    photosExpected: mediaWantsPhotos(media) ? plan.photos.value : 0,
+    videosExpected: mediaWantsVideos(media) ? plan.videos.value : 0,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 5. Le compte attendu — « ton travail, c'est de pousser »
 // ---------------------------------------------------------------------------
 
 /**
@@ -447,52 +786,142 @@ export const THEME_COUNT_CAP = BRIEF_LIMITS.themes;
  *
  * Trois cas, dans cet ordre :
  *
- * 1. **Les vidéos à livrer sont saisies** : c'est le compte. En famille
- *    « thème & hook » il n'est **pas gonflé** — demander huit thèmes pour quatre
- *    vidéos apprendrait à l'équipe à remplir des cases pour pouvoir clore, et le
- *    brief deviendrait ce qu'il remplace. En famille « lieu & récit », le
- *    plancher de couverture s'applique : on ne monte pas un film de service avec
- *    deux plans.
- * 2. **Rien n'est encore saisi** : le rythme vendu sert de cible (un shooting
- *    couvre le mois). L'équipe voit donc un objectif dès l'ouverture du brief,
- *    au lieu d'un zéro qui n'engage à rien.
- * 3. **Tournage photo** (aucune vidéo, des photos) : les photos répondent du
- *    compte — un sujet par dizaine de photos, trois au minimum. Sans quoi un
- *    shooting photo passerait sans qu'aucun sujet soit écrit.
+ * 1. **Les quantités à produire commandent**, et ce sont celles du brief : les
+ *    vidéos saisies, sinon **la quantité proposée** (`suggestedVideos`) — pas le
+ *    rythme mensuel brut, qui ne dit rien de la période à tenir. En famille
+ *    « thème & hook » le compte n'est **pas gonflé** — demander huit thèmes pour
+ *    quatre vidéos apprendrait à l'équipe à remplir des cases pour pouvoir
+ *    clore, et le brief deviendrait ce qu'il remplace. En famille « lieu &
+ *    récit », le plancher de couverture s'applique : on ne monte pas un film de
+ *    service avec deux plans.
+ * 2. **Un thème global couvre sa série** : un seul suffit alors, et c'est le
+ *    sens même du choix offert à l'équipe. Dix thèmes réclamés après avoir
+ *    répondu « un thème global » auraient transformé une question en piège.
+ * 3. **Les deux séries s'additionnent** quand elles sont ouvertes toutes les
+ *    deux : douze photos avec un thème par photo et trois vidéos avec un thème
+ *    chacune font quinze thèmes, et non trois.
+ * 4. **Tournage photo dont la série n'est pas encore ouverte** : les photos
+ *    répondent du compte — un sujet par dizaine de photos, trois au minimum.
+ *    Sans quoi un shooting photo passerait sans qu'aucun sujet soit écrit.
  */
 export function expectedThemeCount(input: {
   family: BriefFamily;
   videosExpected: number | null;
   photosExpected: number | null;
-  monthlyVideos: number;
+  /**
+   * La quantité de vidéos **proposée** pour tenir jusqu'au prochain tournage,
+   * sécurité comprise. Elle remplace l'ancien rythme mensuel : le compte suit
+   * ce qu'il faut produire, pas ce qui se publie en trente jours.
+   */
+  suggestedVideos: number;
+  /** Portée de la série vidéo, lue dans les thèmes. Nulle : rien d'ouvert. */
+  videoScope?: ThemeScope | null;
+  /** Portée de la série photo. Nulle : la question n'est pas encore posée. */
+  photoScope?: ThemeScope | null;
 }): number {
-  const videos = input.videosExpected ?? (input.monthlyVideos > 0 ? input.monthlyVideos : 0);
+  const videos = input.videosExpected ?? Math.max(0, input.suggestedVideos);
   const photos = input.photosExpected ?? 0;
 
-  let expected = input.family === "lieu_recit"
-    ? Math.max(videos, LIEU_COVERAGE_FLOOR)
-    : Math.max(videos, 1);
+  const videoPart = input.videoScope === "global" && videos > 0 ? 1 : videos;
+  const photoPart = photos <= 0
+    ? 0
+    : input.photoScope === "global"
+      ? 1
+      : input.photoScope === "unitaire"
+        ? photos
+        : 0;
 
-  // Tournage photo : les photos portent le compte, faute de vidéos.
-  if (videos === 0 && photos > 0) {
+  let expected = input.family === "lieu_recit"
+    ? Math.max(videoPart + photoPart, LIEU_COVERAGE_FLOOR)
+    : Math.max(videoPart + photoPart, 1);
+
+  // Tournage photo dont la série n'est pas ouverte : les photos portent le compte.
+  if (videos === 0 && photos > 0 && !input.photoScope) {
     expected = Math.max(expected, Math.min(10, Math.max(3, Math.ceil(photos / 10))));
   }
 
   return Math.min(expected, THEME_COUNT_CAP);
 }
 
-/** Un thème compte-t-il ? Un titre vide n'est pas un thème. */
+/**
+ * Un thème compte-t-il ? Un titre vide n'est pas un thème.
+ *
+ * **Une photo n'a pas d'accroche parlée** : un thème de la série photo n'exige
+ * jamais de hook, même chez un client de la famille « thème & hook ». C'est la
+ * règle que le propriétaire a posée — « pour les vidéos […] s'il y a des sujets
+ * très précis, alors il faut demander quel hook on demande » : le hook est une
+ * exigence de la vidéo, et réclamer une phrase dite à voix haute en face d'une
+ * photo aurait fait écrire n'importe quoi pour passer.
+ */
 export function isThemeFilled(theme: ShootingBriefTheme, family: BriefFamily): boolean {
   if (theme.title.trim().length < 3) return false;
+  if (theme.media === "photo") return true;
   if (family === "lieu_recit") return true;
   return theme.hook.trim().length >= HOOK_MIN_LENGTH
     && theme.angle.trim().length > 0
     && theme.promise.trim().length >= 5;
 }
 
-/** Thèmes effectivement sortis du chemin de pensée. */
+/**
+ * Le compte attendu **par série**, pour que l'arbre pousse chaque branche.
+ *
+ * L'arbre affiche une série à la fois et doit dire ce qui manque à celle qu'il
+ * montre ; la calculer dans l'écran aurait fait deux comptes — « 3 thèmes
+ * attendus » sous la question et « il en manque 5 » dans la liste des motifs.
+ *
+ * Ce n'est **pas** le détail exact de `expectedThemeCount`, et la différence est
+ * voulue : tant qu'aucune portée n'est choisie, le compte global retombe sur le
+ * plancher photo (un sujet par dizaine, trois au minimum) alors qu'ici chaque
+ * série répond d'elle-même, une ligne par unité. L'arbre pose la question de la
+ * portée avant d'afficher la moindre carte, donc ce cas ne s'affiche jamais ;
+ * c'est le total, pas cette ventilation, qui décide de la complétude.
+ */
+export function expectedThemesBySeries(
+  brief: ShootingBriefDraft,
+  context: ShootingBriefContext,
+): { photo: number; video: number } {
+  const plan = briefQuantityPlan(context);
+  const videos = brief.videosExpected ?? plan.videos.value;
+  const photos = brief.photosExpected ?? 0;
+  const videoScope = briefThemeScope(brief, "video");
+  const photoScope = briefThemeScope(brief, "photo");
+
+  const video = brief.family === "lieu_recit"
+    ? Math.max(videos, LIEU_COVERAGE_FLOOR)
+    : videoScope === "global" && videos > 0
+      ? 1
+      // Tournage photo seule : la série vidéo n'attend rien. Sinon, au moins un.
+      : Math.max(videos, photos > 0 ? 0 : 1);
+  const photo = photos <= 0 ? 0 : photoScope === "global" ? 1 : photos;
+
+  return {
+    photo: Math.min(photo, THEME_COUNT_CAP),
+    video: Math.min(video, THEME_COUNT_CAP),
+  };
+}
+
+/** Thèmes finis d'une série : ce qui est réellement sorti du chemin de pensée. */
+export function filledThemesOf(
+  brief: Pick<ShootingBriefDraft, "themes" | "family">,
+  media: "photo" | "video",
+): number {
+  return briefThemesOf(brief, media).filter((theme) => isThemeFilled(theme, brief.family)).length;
+}
+
+/**
+ * Thèmes effectivement sortis du chemin de pensée.
+ *
+ * Les thèmes d'une série qu'on ne produit pas ne comptent pas. On répond « des
+ * vidéos seulement » après avoir écrit quatre thèmes photo : ils restent écrits
+ * — personne n'efface le travail de quelqu'un sur un clic —, mais ils ne tiennent
+ * plus lieu de feuille de route, et les compter aurait déclaré complet un brief
+ * dont aucune vidéo n'a de sujet.
+ */
 export function filledThemeCount(brief: ShootingBriefDraft): number {
-  return brief.themes.filter((theme) => isThemeFilled(theme, brief.family)).length;
+  return brief.themes.filter((theme) => {
+    if (theme.media === "photo" && (brief.photosExpected ?? 0) <= 0) return false;
+    return isThemeFilled(theme, brief.family);
+  }).length;
 }
 
 /**
@@ -555,11 +984,12 @@ export function briefFormulaLine(cadence: {
 }
 
 // ---------------------------------------------------------------------------
-// 5. La complétude — une règle, et ce qui manque, dit en français
+// 6. La complétude — une règle, et ce qui manque, dit en français
 // ---------------------------------------------------------------------------
 
 /** Les parties du brief, pour que l'écran puisse ouvrir la bonne étape. */
 export const BRIEF_FIELDS = [
+  "media",
   "arrivalTime",
   "address",
   "accessNotes",
@@ -573,18 +1003,27 @@ export const BRIEF_FIELDS = [
 ] as const;
 export type BriefField = (typeof BRIEF_FIELDS)[number];
 
-/** Étapes du chemin de pensée : un champ manquant renvoie à la bonne. */
-export const BRIEF_STEPS = ["lieu", "contraintes", "livrables", "themes"] as const;
+/**
+ * Étapes du chemin de pensée : un champ manquant renvoie à la bonne.
+ *
+ * **Ce qui doit sortir d'abord, la logistique ensuite**, et c'est la demande du
+ * propriétaire à la lettre : « ce que le propriétaire veut voir d'abord, c'est
+ * ce qu'il faut produire ». L'ordre d'avant commençait par l'adresse et le code
+ * de l'interphone — des choses vraies, mais qu'on remplit sans réfléchir, et qui
+ * épuisaient l'attention avant la seule question qui engage le tournage.
+ */
+export const BRIEF_STEPS = ["livrables", "themes", "lieu", "contraintes"] as const;
 export type BriefStep = (typeof BRIEF_STEPS)[number];
 
 export const BRIEF_STEP_LABELS: Record<BriefStep, string> = {
+  livrables: "Ce qu’il faut produire",
+  themes: "Les thèmes",
   lieu: "Où, quand, avec qui",
   contraintes: "Ce qui contraint",
-  livrables: "Ce qui doit sortir",
-  themes: "Les thèmes",
 };
 
 const FIELD_STEP: Record<BriefField, BriefStep> = {
+  media: "livrables",
   arrivalTime: "lieu",
   address: "lieu",
   accessNotes: "lieu",
@@ -606,6 +1045,14 @@ export interface BriefGap {
   field: BriefField;
   step: BriefStep;
   reason: string;
+  /**
+   * La série concernée, quand le motif n'en vise qu'une.
+   *
+   * L'arbre affiche une série à la fois : sans cette précision, la question des
+   * photos affichait « le thème global de la série vidéo reste à écrire », et
+   * réciproquement — un motif qu'on ne peut pas traiter là où il s'affiche.
+   */
+  series?: "photo" | "video";
 }
 
 export interface BriefCompleteness {
@@ -647,7 +1094,26 @@ export function shootingBriefComplete(
   context: ShootingBriefContext,
 ): BriefCompleteness {
   const missing: BriefGap[] = [];
-  const add = (field: BriefField, reason: string) => missing.push({ field, step: FIELD_STEP[field], reason });
+  const add = (field: BriefField, reason: string, series?: "photo" | "video") =>
+    missing.push({ field, step: FIELD_STEP[field], reason, ...(series ? { series } : {}) });
+
+  /*
+   * Ce qu'il faut produire vient en premier, dans la liste comme à l'écran :
+   * tant que ce n'est pas dit, les quantités et les thèmes n'ont pas de sens, et
+   * un motif de logistique en tête de liste envoyait corriger l'interphone
+   * pendant que le tournage n'avait toujours pas d'objet.
+   */
+  if (briefMediaOf(brief) === null) {
+    add("media", "Ce qu’il faut produire à dire : des photos, des vidéos, ou les deux.");
+  }
+
+  if (brief.photosExpected === null) {
+    add("photosExpected", "Nombre de photos à livrer à renseigner (0 si le tournage est vidéo seule).");
+  }
+  if (brief.videosExpected === null) {
+    add("videosExpected", "Nombre de vidéos à livrer à renseigner (0 si le tournage est photo seule).");
+  }
+  if (blank(brief.deliveryOn)) add("deliveryOn", "Date de livraison attendue à renseigner.");
 
   if (blank(brief.arrivalTime)) add("arrivalTime", "Heure d’arrivée sur place à renseigner.");
   if (blank(brief.address, 5)) add("address", "Adresse complète du tournage à renseigner.");
@@ -665,22 +1131,74 @@ export function shootingBriefComplete(
     );
   }
 
-  if (brief.photosExpected === null) {
-    add("photosExpected", "Nombre de photos à livrer à renseigner (0 si le tournage est vidéo seule).");
-  }
-  if (brief.videosExpected === null) {
-    add("videosExpected", "Nombre de vidéos à livrer à renseigner (0 si le tournage est photo seule).");
-  }
-  if (blank(brief.deliveryOn)) add("deliveryOn", "Date de livraison attendue à renseigner.");
-
+  const plan = briefQuantityPlan(context);
+  const photoScope = briefThemeScope(brief, "photo");
+  const videoScope = briefThemeScope(brief, "video");
   const expectedThemes = expectedThemeCount({
     family: brief.family,
     videosExpected: brief.videosExpected,
     photosExpected: brief.photosExpected,
-    monthlyVideos: context.monthlyVideos,
+    suggestedVideos: plan.videos.value,
+    videoScope,
+    photoScope,
   });
   const filledThemes = filledThemeCount(brief);
   const unit = BRIEF_UNITS[brief.family];
+
+  /*
+   * Chaque série répond d'elle-même.
+   *
+   * Le compte global ci-dessous ne suffit pas : douze photos sans le moindre
+   * thème passeraient derrière trois thèmes vidéo bien écrits, et le brief
+   * s'annoncerait complet. Les deux questions ont été posées séparément à
+   * l'équipe — « un thème global, ou un thème par photo » —, elles reçoivent
+   * donc deux réponses séparées.
+   */
+  /*
+   * Les exigences par série ne valent que pour un brief **passé par l'arbre**.
+   *
+   * L'arbre est le seul endroit qui range un thème dans une série ; le panneau
+   * par étapes, lui, tient une liste unique et n'a jamais posé la question.
+   * Réclamer une série photo sans distinction aurait rendu définitivement
+   * incomplet tout brief photo rempli depuis la fiche du tournage — et comme la
+   * clôture du lundi bloque sur les briefs, la réunion n'aurait plus pu se
+   * fermer, sans qu'aucun geste à l'écran puisse y remédier. Les briefs déjà
+   * enregistrés sont dans ce cas : ils seraient tous passés en incomplet au
+   * déploiement, sans que leur contenu ait changé.
+   *
+   * Sans séries, le compte global ci-dessous fait seul la règle — exactement ce
+   * qui valait avant l'arbre.
+   */
+  const sorted = brief.themes.some((theme) => theme.media === "photo" || theme.media === "video");
+
+  if (sorted && (brief.photosExpected ?? 0) > 0) {
+    const filledPhotos = filledThemesOf(brief, "photo");
+    /*
+     * Le plafond du nombre de thèmes borne aussi ce qu'on réclame, **place déjà
+     * prise par l'autre série déduite**.
+     *
+     * Trente-six photos sont atteignables par la seule proposition, alors que ni
+     * l'écran ni l'action serveur n'acceptent plus de trente thèmes en tout :
+     * demander « 30 écrits sur 36 » aurait été un motif que personne ne peut
+     * satisfaire, et un brief bloqué à vie. Et avec trois thèmes vidéo déjà
+     * écrits, il ne reste de la place que pour vingt-sept photos — c'est
+     * exactement ce que l'écran autorise à créer.
+     */
+    const elsewhere = brief.themes.filter((theme) => theme.media !== "photo").length;
+    const target = Math.max(1, Math.min(brief.photosExpected!, THEME_COUNT_CAP - elsewhere));
+    if (photoScope === null) {
+      add("themes", "Les photos n’ont pas encore de thème : un thème global pour la série, ou un thème par photo.", "photo");
+    } else if (photoScope === "global" && filledPhotos < 1) {
+      add("themes", "Le thème global de la série photo reste à écrire.", "photo");
+    } else if (photoScope === "unitaire" && filledPhotos < target) {
+      const short = target - filledPhotos;
+      add("themes", `Thème par photo : ${filledPhotos} écrit${filledPhotos > 1 ? "s" : ""} sur ${target}, il en manque ${short}.`, "photo");
+    }
+  }
+
+  if (sorted && (brief.videosExpected ?? 0) > 0 && videoScope === "global" && filledThemesOf(brief, "video") < 1) {
+    add("themes", "Le thème global de la série vidéo reste à écrire.", "video");
+  }
 
   if (filledThemes < expectedThemes) {
     const short = expectedThemes - filledThemes;
@@ -836,10 +1354,22 @@ export function buildBriefRecap(
 ): BriefRecap {
   const completeness = shootingBriefComplete(brief, context);
   const unit = BRIEF_UNITS[brief.family];
+  const media = briefMediaOf(brief);
+  const plan = briefQuantityPlan(context);
 
+  /*
+   * « Ce qu'il faut produire » ouvre le bloc, comme à l'écran : c'est la
+   * première chose que le cadreur vérifie en montant dans la voiture, et le
+   * libellé est le même mot à mot que le bouton qu'on a cliqué en réunion.
+   */
   const counts: BriefRecapField[] = [
+    {
+      label: "À produire",
+      value: media === null ? "à préciser" : BRIEF_MEDIA_LABELS[media].replace(/^Des /, "").replace(/^Les deux$/, "Photos et vidéos"),
+    },
     { label: "Photos à livrer", value: brief.photosExpected === null ? "à préciser" : String(brief.photosExpected) },
     { label: "Vidéos à livrer", value: brief.videosExpected === null ? "à préciser" : String(brief.videosExpected) },
+    { label: "Période couverte", value: capitalize(plan.coverage.label) },
     { label: "Livraison attendue", value: brief.deliveryOn ? briefDayLabel(brief.deliveryOn) : "à préciser" },
     {
       label: unit.many.replace(/^./, (first) => first.toLocaleUpperCase("fr")),
@@ -847,23 +1377,77 @@ export function buildBriefRecap(
     },
   ];
 
-  const themeLines = brief.themes
-    .filter((theme) => theme.title.trim().length > 0)
-    .map((theme, index) => {
-      const position = `${index + 1}. ${theme.title.trim()}`;
-      if (brief.family === "lieu_recit") {
-        const note = theme.note.trim();
-        return note ? `${position} — ${note}` : position;
-      }
-      const parts = [position];
-      if (theme.angle.trim()) parts.push(`   Angle : ${themeAngleLabel(theme.angle)}`);
-      parts.push(`   Hook : ${value(theme.hook, "à écrire")}`);
-      if (theme.promise.trim()) parts.push(`   Promesse : ${theme.promise.trim()}`);
-      if (theme.note.trim()) parts.push(`   Note : ${theme.note.trim()}`);
+  /** Un thème imprimé : le rang, le sujet, et ce qui le fait tenir. */
+  const themeLine = (theme: ShootingBriefTheme, index: number): string => {
+    const position = `${index + 1}. ${theme.title.trim()}`;
+    // Un plan coché et une photo ne portent pas de hook : on n'imprime pas une
+    // ligne « Hook : à écrire » en face d'un plan de façade.
+    if (brief.family === "lieu_recit" || theme.media === "photo") {
+      const note = theme.note.trim();
+      const parts = [note ? `${position} — ${note}` : position];
+      if (theme.media === "photo" && theme.angle.trim()) parts.push(`   Angle : ${themeAngleLabel(theme.angle)}`);
       return parts.join("\n");
-    });
+    }
+    const parts = [position];
+    if (theme.angle.trim()) parts.push(`   Angle : ${themeAngleLabel(theme.angle)}`);
+    parts.push(`   Hook : ${value(theme.hook, "à écrire")}`);
+    if (theme.promise.trim()) parts.push(`   Promesse : ${theme.promise.trim()}`);
+    if (theme.note.trim()) parts.push(`   Note : ${theme.note.trim()}`);
+    return parts.join("\n");
+  };
+
+  /*
+   * La série photo a son propre bloc **quand elle a été ouverte**.
+   *
+   * Un cadreur lit la feuille debout dans un parking : mêler « thème global de
+   * la série photo » aux hooks des vidéos lui ferait chercher. Le bloc dit
+   * d'abord si le thème vaut pour toute la série ou photo par photo — c'est la
+   * question qu'on a posée en réunion, et c'est celle qu'il se repose sur place.
+   */
+  const photoThemes = briefThemesOf(brief, "photo").filter((theme) => theme.title.trim().length > 0);
+  const photoScope = briefThemeScope(brief, "photo");
+  const photoSection: BriefRecapSection | null = photoThemes.length > 0
+    ? {
+        title: photoScope === "global" ? "Les photos, un thème pour toute la série" : "Les photos, un thème par photo",
+        lines: photoThemes.map(themeLine),
+      }
+    : null;
+
+  const videoThemes = brief.themes.filter(
+    (theme) => theme.media !== "photo" && theme.title.trim().length > 0,
+  );
+  const videoScope = briefThemeScope(brief, "video");
+
+  /*
+   * Ce qu'il faut produire ouvre la feuille, l'adresse vient après.
+   *
+   * L'ordre était l'inverse, et c'était l'ordre d'un formulaire : le cadreur
+   * connaît souvent le lieu, il ne connaît jamais le compte. « Ce que le
+   * propriétaire veut voir d'abord, c'est ce qu'il faut produire » vaut pour le
+   * PDF autant que pour l'écran — c'est la même feuille de route.
+   */
+  /*
+   * Le bloc vidéo saute quand il n'y a que des photos à ramener : « aucun thème
+   * écrit » imprimé sous une série photo entièrement écrite ferait croire à un
+   * oubli, et le cadreur chercherait une page qui n'existe pas.
+   */
+  const videoSection: BriefRecapSection | null = videoThemes.length > 0 || photoSection === null
+    ? {
+        title: brief.family === "lieu_recit"
+          ? "Les plans à ramener"
+          : videoScope === "global"
+            ? "Les thèmes vidéo, un pour toute la série"
+            : "Les thèmes, un par vidéo",
+        lines: videoThemes.length > 0
+          ? videoThemes.map(themeLine)
+          : ["Aucun " + unit.one + " écrit : le tournage part sans feuille de route."],
+      }
+    : null;
 
   const sections: BriefRecapSection[] = [
+    { title: "Ce qu’il faut produire", fields: counts },
+    ...(photoSection ? [photoSection] : []),
+    ...(videoSection ? [videoSection] : []),
     {
       title: "Sur place",
       fields: [
@@ -882,11 +1466,6 @@ export function buildBriefRecap(
         `À éviter : ${value(brief.avoid, "rien de signalé")}`,
         `Matériel et logistique : ${value(brief.gearNotes, "rien de signalé")}`,
       ],
-    },
-    { title: "Ce qui doit sortir", fields: counts },
-    {
-      title: brief.family === "lieu_recit" ? "Les plans à ramener" : "Les thèmes, un par vidéo",
-      lines: themeLines.length > 0 ? themeLines : ["Aucun " + unit.one + " écrit : le tournage part sans feuille de route."],
     },
     {
       title: "Notes libres",

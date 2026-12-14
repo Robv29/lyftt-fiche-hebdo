@@ -20,6 +20,7 @@ import {
   subjectWeek,
   weekEnd,
   type MeetingClientFacts,
+  type MeetingClientRating,
   type MeetingCorrectionCount,
   type MeetingPersonLoad,
   type MeetingShooting,
@@ -137,7 +138,8 @@ const SHEET_FIELDS = `id, client_id, iso_week, period_start, period_end, status,
   client_message_dispatches ( template_type, sent_at ),
   weekly_sheet_items ( id, scheduled_date, scheduled_time, format, approval_status, published_at,
     is_cancelled, collaboration_handle, collaboration_done_at ),
-  weekly_sheet_staff_validations ( created_at, validated_by_name )`;
+  weekly_sheet_staff_validations ( created_at, validated_by_name ),
+  client_sheet_ratings ( score, comment, submitted_at )`;
 
 const SHOOTING_KIND_LABELS: Record<string, string> = {
   photo: "Photo",
@@ -408,6 +410,15 @@ export async function scanWeeklyMeeting(
             approved: Boolean(sheet.approved_at),
           }
         : null,
+      /*
+       * La note donnée par le client sur la fiche de la semaine passée.
+       *
+       * Une note par fiche validée, posée à l'écran de validation : c'est la
+       * seule parole du client dans tout l'écran. Elle est lue avec son
+       * commentaire, parce qu'une note basse sans sa raison ne se traite pas
+       * en réunion.
+       */
+      rating: ratingOf(sheet),
       corrections,
       correctionsTotal: tickets.length,
       correctionsBefore,
@@ -646,6 +657,14 @@ interface RawVersion {
 }
 
 /** Une publication de la semaine passée, telle que la requête la ramène. */
+/** La note du client sur une fiche, quand elle a été donnée. */
+function ratingOf(sheet: { client_sheet_ratings?: unknown } | null): MeetingClientRating | null {
+  const rows = (sheet?.client_sheet_ratings ?? []) as { score?: number; comment?: string | null }[];
+  const first = rows.find((row) => typeof row.score === "number");
+  if (!first || typeof first.score !== "number") return null;
+  return { score: first.score, comment: (first.comment ?? null) || null };
+}
+
 interface RawItem {
   id: string;
   scheduled_date: string;
