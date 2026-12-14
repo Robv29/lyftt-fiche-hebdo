@@ -60,7 +60,7 @@ export default async function NewPasswordPage({
         </p>
 
         {erreur && messages[erreur] && (
-          <p role="alert" className="mt-5 rounded-xl border border-state-changes/30 bg-state-changes/5 px-4 py-3 text-sm text-state-changes">
+          <p role="alert" className="mt-5 rounded-xl border border-state-changes/30 bg-state-changes/5 px-4 py-3 text-sm text-state-changes-ink">
             {messages[erreur]}
           </p>
         )}

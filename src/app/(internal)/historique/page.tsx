@@ -114,7 +114,7 @@ export default async function HistoriquePage({ searchParams }: { searchParams: P
     return (
       <div className="space-y-6">
         <header><p className="eyebrow">Suivi</p><h1 className="page-title mt-1">Historique — {selected.name}</h1></header>
-        <p className="card px-4 py-8 text-center text-sm text-state-changes">
+        <p className="card px-4 py-8 text-center text-sm text-state-changes-ink">
           L’historique n’a pas pu être chargé. Réessayez dans un instant ; si le problème persiste,
           l’erreur technique est : {failure.message}
         </p>

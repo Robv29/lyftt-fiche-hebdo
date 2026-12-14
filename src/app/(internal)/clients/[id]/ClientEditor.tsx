@@ -167,7 +167,7 @@ export function ClientEditor({ initial, managers }: { initial: EditableClient; m
                 className="flex-1 space-y-7 overflow-y-auto p-4 pb-28 sm:p-7 sm:pb-32"
               >
                 <input type="hidden" name="clientId" value={initial.id}/>
-                {feedback?.message && <p className={`rounded-xl border px-4 py-3 text-sm ${feedback.ok ? "border-state-approved/30 bg-state-approved/5 text-state-approved" : "border-state-changes/30 bg-state-changes/5 text-state-changes"}`}>{feedback.message}</p>}
+                {feedback?.message && <p className={`rounded-xl border px-4 py-3 text-sm ${feedback.ok ? "border-state-approved/30 bg-state-approved/5 text-state-approved-ink" : "border-state-changes/30 bg-state-changes/5 text-state-changes-ink"}`}>{feedback.message}</p>}
 
                 <section>
                   <p className="eyebrow">Informations principales</p>
@@ -198,7 +198,7 @@ export function ClientEditor({ initial, managers }: { initial: EditableClient; m
                           {editedContacts.length > 1 && (
                             <button
                               type="button"
-                              className="text-xs text-state-changes hover:underline"
+                              className="text-xs text-state-changes-ink hover:underline"
                               onClick={() => setEditedContacts((rows) => rows.filter((row) => row.key !== contact.key))}
                             >
                               Retirer
@@ -397,7 +397,7 @@ export function ClientEditor({ initial, managers }: { initial: EditableClient; m
                       <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-1">{customHashtags.map((value, index) => {
                         const key = customKeys[index];
                         const duplicate = Boolean(key) && (baseKeys.has(key) || customKeys.indexOf(key) !== index);
-                        return <div key={index}><label className="sr-only" htmlFor={`edit-hashtag-${index}`}>Hashtag client {index + 1}</label><div className="relative"><span className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-semibold text-ink-faint">#</span><input id={`edit-hashtag-${index}`} name={`customHashtag${index + 1}`} required minLength={2} maxLength={60} className={`field bg-white pl-7 text-ink ${duplicate ? "border-state-changes ring-2 ring-state-changes/20" : ""}`} value={value.replace(/^#+/, "")} onChange={(event) => setCustomHashtags((current) => current.map((hashtag, currentIndex) => currentIndex === index ? event.target.value : hashtag))} aria-invalid={duplicate || undefined}/></div>{duplicate && <p className="mt-1 text-[11px] text-[#fda4af]">Déjà utilisé : choisissez-en un autre.</p>}</div>;
+                        return <div key={index}><label className="sr-only" htmlFor={`edit-hashtag-${index}`}>Hashtag client {index + 1}</label><div className="relative"><span className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-semibold text-ink-faint">#</span><input id={`edit-hashtag-${index}`} name={`customHashtag${index + 1}`} required minLength={2} maxLength={60} className={`field bg-white pl-7 text-ink ${duplicate ? "border-state-changes ring-2 ring-state-changes/20" : ""}`} value={value.replace(/^#+/, "")} onChange={(event) => setCustomHashtags((current) => current.map((hashtag, currentIndex) => currentIndex === index ? event.target.value : hashtag))} aria-invalid={duplicate || undefined}/></div>{duplicate && <p className="mt-1 text-[11px] font-semibold text-state-changes-ink">Déjà utilisé : choisissez-en un autre.</p>}</div>;
                       })}</div>
                     </div>
                   </div>

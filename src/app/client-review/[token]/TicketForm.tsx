@@ -131,7 +131,7 @@ export function TicketForm({ item, pending, onSubmit, onCancel }: Props) {
                         <label
                           className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${
                             dropped
-                              ? "border-state-changes bg-state-changes/10 text-state-changes line-through"
+                              ? "border-state-changes bg-state-changes/10 text-state-changes-ink line-through"
                               : "border-line bg-surface text-ink-soft"
                           }`}
                         >
@@ -212,7 +212,7 @@ export function TicketForm({ item, pending, onSubmit, onCancel }: Props) {
 
       <div>
         <label className="label" htmlFor={`description-${item?.id ?? "sheet"}`}>
-          Votre demande <span className="text-state-changes">*</span>
+          Votre demande <span className="text-state-changes-ink">*</span>
         </label>
         <textarea
           id={`description-${item?.id ?? "sheet"}`}

@@ -62,7 +62,7 @@ export default async function ComptesRendusPage() {
     return (
       <div className="space-y-6">
         <PageHeader eyebrow="Suivi mensuel" title="Comptes rendus"/>
-        <p className="card px-4 py-8 text-center text-sm text-state-changes">
+        <p className="card px-4 py-8 text-center text-sm text-state-changes-ink">
           La liste n’a pas pu être chargée. Réessayez dans un instant ; si le problème persiste,
           l’erreur technique est : {error.message}
         </p>
@@ -111,7 +111,7 @@ export default async function ComptesRendusPage() {
         title="Comptes rendus"
         description="Pour chaque prestation de suivi vendue : les améliorations faites et les chiffres du mois écoulé. Enregistré, le compte rendu rejoint l’historique du client."
         actions={late > 0
-          ? <span className="badge bg-state-changes/10 text-state-changes">{late} en retard</span>
+          ? <span className="badge bg-state-changes/10 text-state-changes-ink">{late} en retard</span>
           : undefined}
       />
 

@@ -149,7 +149,7 @@ export default async function ProductionHistoryPage({
       <div className="history-page space-y-6">
         {header}
         <HistoriqueTabs active="production" clientId={selectedClient?.id ?? params.client ?? null}/>
-        <p className="card px-4 py-8 text-center text-sm text-state-changes">
+        <p className="card px-4 py-8 text-center text-sm text-state-changes-ink">
           L’historique de production n’a pas pu être chargé. Réessayez dans un instant ; si le problème
           persiste, l’erreur technique est : {failure.message}
         </p>
@@ -277,7 +277,7 @@ export default async function ProductionHistoryPage({
                       {person.onTimeRate === null ? "—" : `${person.onTimeRate} % (${person.onTime}/${person.delivered})`}
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{formatDelay(person.averageDelayDays)}</td>
-                    <td className={`px-5 py-2.5 text-right tabular-nums ${person.overdue > 0 ? "font-semibold text-state-changes" : ""}`}>
+                    <td className={`px-5 py-2.5 text-right tabular-nums ${person.overdue > 0 ? "font-semibold text-state-changes-ink" : ""}`}>
                       {person.overdue}
                     </td>
                   </tr>
@@ -412,7 +412,7 @@ function SummaryTiles({ total }: { total: ProductionTally }) {
 function Tile({ valeur, libelle, alerte = false }: { valeur: number | string; libelle: string; alerte?: boolean }) {
   return (
     <div className="rounded-xl bg-canvas px-3 py-2.5">
-      <p className={`text-xl font-semibold tracking-[-.02em] ${alerte ? "text-state-changes" : ""}`}>{valeur}</p>
+      <p className={`text-xl font-semibold tracking-[-.02em] ${alerte ? "text-state-changes-ink" : ""}`}>{valeur}</p>
       <p className="mt-0.5 text-[11px] leading-tight text-ink-faint">{libelle}</p>
     </div>
   );

@@ -238,7 +238,7 @@ function MediaDropzone({
         onChange={(event) => onFiles(Array.from(event.target.files ?? []))}
       />
       {preview}
-      <span className={`grid h-9 w-9 place-items-center rounded-xl ${ready ? "bg-state-approved/10 text-state-approved" : failed ? "bg-state-changes/10 text-state-changes" : "bg-white text-[#0759e6] shadow-sm"}`}>
+      <span className={`grid h-9 w-9 place-items-center rounded-xl ${ready ? "bg-state-approved/10 text-state-approved-ink" : failed ? "bg-state-changes/10 text-state-changes-ink" : "bg-white text-[#0759e6] shadow-sm"}`}>
         <Icon name={ready ? "check" : "upload"} className={`h-4 w-4 ${busy ? "animate-pulse" : ""}`}/>
       </span>
       <strong className="mt-2 max-w-full truncate text-xs">
@@ -558,7 +558,7 @@ export function SheetBuilder({
       }}
       className="space-y-5"
     >
-      {feedback?.message && !feedback.ok && <p className="rounded-md border border-state-changes/30 bg-state-changes/5 px-4 py-3 text-sm text-state-changes">{feedback.message}</p>}
+      {feedback?.message && !feedback.ok && <p className="rounded-md border border-state-changes/30 bg-state-changes/5 px-4 py-3 text-sm text-state-changes-ink">{feedback.message}</p>}
 
       <div className="card overflow-hidden">
         <div className="flex flex-col items-start gap-3 border-b px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
@@ -626,7 +626,7 @@ export function SheetBuilder({
         <div className="card sticky top-3 z-10 overflow-hidden p-4 shadow-[0_8px_30px_rgba(31,41,55,.08)] sm:p-5">
           <div className="flex items-center justify-between gap-3">
             <div><p className="eyebrow">Avancement</p><h2 className="mt-1 font-semibold">Préparation de la semaine prochaine</h2></div>
-            <span className={`text-lg font-bold tracking-[-.03em] ${progress === 100 ? "text-state-approved" : "text-[#0759e6]"}`}>{progress}%</span>
+            <span className={`text-lg font-bold tracking-[-.03em] ${progress === 100 ? "text-state-approved-ink" : "text-[#0759e6]"}`}>{progress}%</span>
           </div>
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#e8edf4]" role="progressbar" aria-label={`${progress}% de la fiche complétée`} aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
             <span className={`block h-full origin-left rounded-full transition-transform duration-300 ${progress === 100 ? "bg-state-approved" : "bg-[#1468ff]"}`} style={{ transform: `scaleX(${progress / 100})` }}/>
@@ -644,7 +644,7 @@ export function SheetBuilder({
               <article key={item.key} className="card reveal-panel space-y-4 p-4 sm:p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
-                    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl text-xs font-bold ${itemComplete ? "bg-state-approved/10 text-state-approved" : "bg-[#edf4ff] text-[#0759e6]"}`}>{itemComplete ? <Icon name="check" className="h-4 w-4"/> : index + 1}</span>
+                    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl text-xs font-bold ${itemComplete ? "bg-state-approved/10 text-state-approved-ink" : "bg-[#edf4ff] text-[#0759e6]"}`}>{itemComplete ? <Icon name="check" className="h-4 w-4"/> : index + 1}</span>
                     <div className="min-w-0"><h3 className="truncate text-sm font-semibold">Publication {index + 1} · {MEDIA_FORMAT_LABELS[item.format]}</h3><p className="text-xs text-ink-faint">{itemComplete ? "Contenu complet" : "Texte et média à préparer"}</p></div>
                   </div>
                   <div className="flex shrink-0 items-center gap-3">
@@ -657,7 +657,7 @@ export function SheetBuilder({
                       {previewing[item.key] ? "Masquer l’aperçu" : "Aperçu"}
                     </button>
                     {/* Semaine creuse : la seule publication, ajoutée à la main, doit pouvoir repartir. */}
-                    {(items.length > 1 || offWeek) && <button type="button" className="min-h-11 px-2 text-xs text-state-changes hover:underline" onClick={() => setItems((currentItems) => currentItems.filter((candidate) => candidate.key !== item.key))}>Retirer</button>}
+                    {(items.length > 1 || offWeek) && <button type="button" className="min-h-11 px-2 text-xs text-state-changes-ink hover:underline" onClick={() => setItems((currentItems) => currentItems.filter((candidate) => candidate.key !== item.key))}>Retirer</button>}
                   </div>
                 </div>
 

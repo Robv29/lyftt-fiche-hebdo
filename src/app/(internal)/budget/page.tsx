@@ -168,11 +168,11 @@ export default async function BudgetPage() {
       {missingStart.length > 0 && (
         <section className="card border-state-changes/40 bg-state-changes/5 p-5">
           <div className="flex items-start gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-state-changes/10 text-state-changes">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-state-changes/10 text-state-changes-ink">
               <Icon name="warning" className="h-5 w-5"/>
             </span>
             <div>
-              <strong className="text-sm text-state-changes">
+              <strong className="text-sm text-state-changes-ink">
                 {missingStart.length} client{missingStart.length > 1 ? "s" : ""} sans date de début de gestion
               </strong>
               <p className="mt-1 text-xs leading-relaxed text-ink-soft">
@@ -180,7 +180,7 @@ export default async function BudgetPage() {
                 0 €, et aucune facture mensuelle n&apos;est établie. Renseignez la date
                 sur leur fiche client.
               </p>
-              <p className="mt-2 text-xs font-semibold text-state-changes">
+              <p className="mt-2 text-xs font-semibold text-state-changes-ink">
                 {missingStart.map((row) => row.client.name).join(" · ")}
               </p>
             </div>
@@ -191,18 +191,18 @@ export default async function BudgetPage() {
       {critical.length > 0 && (
         <section className="card border-state-changes/40 bg-state-changes/5 p-5">
           <div className="flex items-start gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-state-changes/10 text-state-changes">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-state-changes/10 text-state-changes-ink">
               <Icon name="message" className="h-5 w-5"/>
             </span>
             <div>
-              <strong className="text-sm text-state-changes">
+              <strong className="text-sm text-state-changes-ink">
                 {critical.length} client{critical.length > 1 ? "s" : ""} à régulariser
               </strong>
               <p className="mt-1 text-xs leading-relaxed text-ink-soft">
                 Date de fin de gestion manquante, budget non renseigné ou déjà dépassé.
                 Aucune projection n&apos;est possible tant que ce n&apos;est pas corrigé.
               </p>
-              <p className="mt-2 text-xs font-semibold text-state-changes">
+              <p className="mt-2 text-xs font-semibold text-state-changes-ink">
                 {critical.map((row) => row.client.name).join(" · ")}
               </p>
             </div>
@@ -254,7 +254,7 @@ export default async function BudgetPage() {
                       </div>
                       <div>
                         <dt className="text-[11px] text-ink-faint">Restant</dt>
-                        <dd className={`mt-0.5 text-sm font-semibold ${overspent ? "text-state-changes" : "text-state-approved"}`}>
+                        <dd className={`mt-0.5 text-sm font-semibold ${overspent ? "text-state-changes-ink" : "text-state-approved-ink"}`}>
                           {formatEuros(summary.remainingCents)}
                         </dd>
                       </div>
@@ -268,7 +268,7 @@ export default async function BudgetPage() {
                     </div>
 
                     {worst && (
-                      <p className={`mt-3 rounded-xl px-3 py-2 text-[11px] leading-relaxed ${worst.level === "reliquat" ? "bg-[#fff4e5] text-[#8a5700]" : "bg-state-changes/10 text-state-changes"}`}>
+                      <p className={`mt-3 rounded-xl px-3 py-2 text-[11px] leading-relaxed ${worst.level === "reliquat" ? "bg-[#fff4e5] text-[#8a5700]" : "bg-state-changes/10 text-state-changes-ink"}`}>
                         {worst.title}
                       </p>
                     )}
@@ -295,9 +295,9 @@ export default async function BudgetPage() {
                 <Link href={`/budget/${client.id}`} className={`card flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-canvas ${sansDebut || ribMissing ? "border-state-changes/40" : ""}`}>
                   <span className="truncate text-ink-soft">{client.name}</span>
                   {sansDebut
-                    ? <span className="badge shrink-0 bg-state-changes/10 text-state-changes">Début manquant</span>
+                    ? <span className="badge shrink-0 bg-state-changes/10 text-state-changes-ink">Début manquant</span>
                     : ribMissing
-                    ? <span className="badge shrink-0 bg-state-changes/10 text-state-changes">RIB manquant</span>
+                    ? <span className="badge shrink-0 bg-state-changes/10 text-state-changes-ink">RIB manquant</span>
                     : toInvoice > 0
                       ? <span className="badge shrink-0 bg-[#fff4e5] text-[#8a5700]">{toInvoice} à facturer</span>
                       : <span className="badge shrink-0 bg-canvas text-ink-faint">À jour</span>}

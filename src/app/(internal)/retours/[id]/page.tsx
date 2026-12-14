@@ -165,7 +165,7 @@ export default async function TicketDetailPage({
             {ticketPriorityLabel(ticket.priority)}
           </span>
           {ticket.reopen_count > 0 && (
-            <span className="badge bg-state-progress/10 text-state-progress">
+            <span className="badge bg-state-progress/10 text-state-progress-ink">
               Rouvert {ticket.reopen_count} fois
             </span>
           )}
@@ -285,9 +285,9 @@ export default async function TicketDetailPage({
                     key={index}
                     className={
                       segment.op === "insert"
-                        ? "bg-state-approved/15 text-state-approved"
+                        ? "bg-state-approved/15 text-state-approved-ink"
                         : segment.op === "delete"
-                          ? "bg-state-changes/15 text-state-changes line-through"
+                          ? "bg-state-changes/15 text-state-changes-ink line-through"
                           : undefined
                     }
                   >

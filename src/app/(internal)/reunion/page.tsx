@@ -73,7 +73,7 @@ export default async function ReunionPage() {
     return (
       <div className="space-y-6">
         <PageHeader eyebrow={`Lundi ${MEETING_HOUR} h`} title="Réunion de production"/>
-        <p className="card px-4 py-8 text-center text-sm text-state-changes">
+        <p className="card px-4 py-8 text-center text-sm text-state-changes-ink">
           La réunion n’a pas pu être chargée. Réessayez dans un instant ; si le problème persiste,
           l’erreur technique est : {message}
         </p>

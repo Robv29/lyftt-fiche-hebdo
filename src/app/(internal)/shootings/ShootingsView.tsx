@@ -42,9 +42,9 @@ export interface ShootingRow {
 }
 
 const STATUS_STYLE: Record<ShootingStatus, string> = {
-  realise: "bg-state-approved/10 text-state-approved",
+  realise: "bg-state-approved/10 text-state-approved-ink",
   cale: "bg-[#e8f2ff] text-[#0b5e9f]",
-  annule: "bg-state-changes/10 text-state-changes",
+  annule: "bg-state-changes/10 text-state-changes-ink",
 };
 
 const dayFormat = new Intl.DateTimeFormat("fr-FR", {
@@ -112,8 +112,8 @@ export function ShootingsView({
         {feedback?.message && (
           <p className={`mb-3 rounded-xl border px-4 py-3 text-sm ${
             feedback.ok
-              ? "border-state-approved/30 bg-state-approved/5 text-state-approved"
-              : "border-state-changes/30 bg-state-changes/5 text-state-changes"
+              ? "border-state-approved/30 bg-state-approved/5 text-state-approved-ink"
+              : "border-state-changes/30 bg-state-changes/5 text-state-changes-ink"
           }`}>
             {feedback.message}
           </p>
@@ -233,7 +233,7 @@ export function ShootingsView({
               onClick={() => setOnlyUnclassified((value) => !value)}
               className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3.5 text-xs font-semibold transition-colors ${
                 onlyUnclassified
-                  ? "border-state-changes bg-state-changes/5 text-state-changes"
+                  ? "border-state-changes bg-state-changes/5 text-state-changes-ink"
                   : "border-line text-ink-soft hover:text-ink"
               }`}
             >

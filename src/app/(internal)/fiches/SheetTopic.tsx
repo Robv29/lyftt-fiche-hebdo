@@ -77,11 +77,11 @@ export function SheetTopic({
       <div className={`rounded-xl border px-3 py-2.5 ${alert ? "border-state-changes/40 bg-state-changes/5" : "border-line bg-canvas"}`}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className={`text-[10px] font-semibold uppercase tracking-[.12em] ${alert ? "text-state-changes" : "text-ink-faint"}`}>
+            <p className={`text-[10px] font-semibold uppercase tracking-[.12em] ${alert ? "text-state-changes-ink" : "text-ink-faint"}`}>
               Sujet de la semaine
             </p>
             {alert ? (
-              <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-state-changes">
+              <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-state-changes-ink">
                 <Icon name="message" className="h-3.5 w-3.5"/>
                 À renseigner — la production ne sait pas quoi préparer.
               </p>
@@ -131,7 +131,7 @@ export function SheetTopic({
           Consigne interne : le client ne voit pas le sujet, le modifier ne touche pas à la fiche qu&apos;il a reçue.
         </p>
       )}
-      {error && <p className="mt-1 text-[11px] text-state-changes" role="alert">{error}</p>}
+      {error && <p className="mt-1 text-[11px] text-state-changes-ink" role="alert">{error}</p>}
       <div className="mt-2 flex gap-2">
         <button type="button" className="btn-primary px-3 py-1.5 text-xs" disabled={pending} onClick={save}>
           {pending ? "Enregistrement…" : "Enregistrer"}

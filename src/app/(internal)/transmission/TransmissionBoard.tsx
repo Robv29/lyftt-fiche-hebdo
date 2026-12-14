@@ -106,8 +106,8 @@ export function TransmissionBoard({ rows }: { rows: TransmissionRow[] }) {
         <p
           className={`rounded-md border px-4 py-3 text-sm ${
             feedback.ok
-              ? "border-state-approved/30 bg-state-approved/5 text-state-approved"
-              : "border-state-changes/30 bg-state-changes/5 text-state-changes"
+              ? "border-state-approved/30 bg-state-approved/5 text-state-approved-ink"
+              : "border-state-changes/30 bg-state-changes/5 text-state-changes-ink"
           }`}
         >
           {feedback.message}
@@ -333,7 +333,7 @@ function CarteTransmission({
           <span
             className={`ml-2 badge ${
               avancement === NOMBRE_ETAPES_TRANSMISSION
-                ? "bg-state-approved/10 text-state-approved"
+                ? "bg-state-approved/10 text-state-approved-ink"
                 : "bg-canvas text-ink-soft"
             }`}
           >
@@ -419,7 +419,7 @@ function Etape({
   children: ReactNode;
 }) {
   const pastille = franchie
-    ? "bg-state-approved/10 text-state-approved"
+    ? "bg-state-approved/10 text-state-approved-ink"
     : courante
       ? "bg-[#e8f2ff] text-[#0b5e9f] ring-2 ring-[#0b5e9f]/15"
       : "bg-canvas text-ink-faint";
@@ -436,7 +436,7 @@ function Etape({
         <p className="text-xs font-semibold">
           {titre}
           {franchie ? (
-            <span className="ml-2 font-normal text-state-approved">
+            <span className="ml-2 font-normal text-state-approved-ink">
               {le ? `le ${formatParisDateTime(le)}` : "fait"}
             </span>
           ) : (
@@ -459,8 +459,8 @@ function Avertissement({
 }) {
   const couleurs =
     ton === "erreur"
-      ? "border-state-changes/30 bg-state-changes/5 text-state-changes"
-      : "border-state-progress/30 bg-state-progress/5 text-state-progress";
+      ? "border-state-changes/30 bg-state-changes/5 text-state-changes-ink"
+      : "border-state-progress/30 bg-state-progress/5 text-state-progress-ink";
 
   return (
     <p className={`mt-2 flex items-start gap-2 rounded-md border px-3 py-2 text-[11px] leading-relaxed ${couleurs}`}>

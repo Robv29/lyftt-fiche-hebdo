@@ -77,7 +77,7 @@ export function PlanningTabs({
       {rate.total > 0 ? (
         <div className="card flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5">
           <div className="flex items-center gap-3">
-            <span className={`grid h-11 w-11 place-items-center rounded-2xl ${rate.percentage === 100 ? "bg-[#e8f8f1] text-state-approved" : "bg-[#e8f2ff] text-[#1176d3]"}`}>
+            <span className={`grid h-11 w-11 place-items-center rounded-2xl ${rate.percentage === 100 ? "bg-[#e8f8f1] text-state-approved-ink" : "bg-[#e8f2ff] text-[#1176d3]"}`}>
               <Icon name="check" className="h-5 w-5"/>
             </span>
             <div>
@@ -93,7 +93,7 @@ export function PlanningTabs({
           <div className="w-full sm:w-56">
             <div className="mb-2 flex justify-between text-[11px] text-ink-faint">
               <span>Taux de validation</span>
-              <strong className={rate.percentage === 100 ? "text-state-approved" : "text-ink"}>{rate.percentage} %</strong>
+              <strong className={rate.percentage === 100 ? "text-state-approved-ink" : "text-ink"}>{rate.percentage} %</strong>
             </div>
             <div className="h-1.5 overflow-hidden rounded-full bg-[#e8edf4]" role="progressbar" aria-label={`Taux de validation : ${rate.percentage}%`} aria-valuenow={rate.percentage} aria-valuemin={0} aria-valuemax={100}>
               <span className={`block h-full origin-left rounded-full transition-transform duration-300 ${rate.percentage === 100 ? "bg-state-approved" : "bg-[#1468ff]"}`} style={{ transform: `scaleX(${rate.percentage / 100})` }}/>

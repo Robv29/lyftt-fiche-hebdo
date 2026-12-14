@@ -249,7 +249,7 @@ export default async function SheetDetailPage({
             <span
               className={`badge ${
                 deadlineInfo.isOverdue
-                  ? "bg-state-changes/10 text-state-changes"
+                  ? "bg-state-changes/10 text-state-changes-ink"
                   : "bg-canvas text-ink-soft"
               }`}
             >
@@ -260,7 +260,7 @@ export default async function SheetDetailPage({
       </div>
 
       {openTickets.length > 0 && (
-        <p className="rounded-md border border-state-changes/30 bg-state-changes/5 px-4 py-3 text-sm text-state-changes">
+        <p className="rounded-md border border-state-changes/30 bg-state-changes/5 px-4 py-3 text-sm text-state-changes-ink">
           {openTickets.length} modification{openTickets.length > 1 ? "s" : ""} demandée
           {openTickets.length > 1 ? "s" : ""} par le client —{" "}
           <Link href="/retours" className="underline">
@@ -287,7 +287,7 @@ export default async function SheetDetailPage({
           {sheetIsEditable ? (
             <div className="space-y-4">
               {editingRequiresRevalidation && (
-                <p className="rounded-md border border-state-progress/30 bg-state-progress/5 px-4 py-3 text-sm text-state-progress">
+                <p className="rounded-md border border-state-progress/30 bg-state-progress/5 px-4 py-3 text-sm text-state-progress-ink">
                   Ce planning a déjà été envoyé ou validé. Toute modification enregistrée créera une nouvelle version à renvoyer au client pour validation.
                 </p>
               )}
@@ -384,11 +384,11 @@ export default async function SheetDetailPage({
                   >
                     <span>{file.file_name}</span>
                     {file.is_obsolete ? (
-                      <span className="badge bg-state-changes/10 text-state-changes">
+                      <span className="badge bg-state-changes/10 text-state-changes-ink">
                         Obsolète
                       </span>
                     ) : (
-                      <span className="badge bg-state-approved/10 text-state-approved">
+                      <span className="badge bg-state-approved/10 text-state-approved-ink">
                         À jour
                       </span>
                     )}

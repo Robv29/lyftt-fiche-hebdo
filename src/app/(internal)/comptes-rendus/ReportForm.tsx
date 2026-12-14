@@ -65,7 +65,7 @@ export function ReportForm({ report }: { report: ReportCard }) {
             {report.clientName} — {report.monthLabel}
           </h2>
         </div>
-        <span className={`badge ${report.overdue ? "bg-state-changes/10 text-state-changes" : "bg-canvas text-ink-soft"}`}>
+        <span className={`badge ${report.overdue ? "bg-state-changes/10 text-state-changes-ink" : "bg-canvas text-ink-soft"}`}>
           {report.overdue ? "En retard — attendu le " : "À rendre le "}
           {dayLabel.format(new Date(`${report.dueOn}T12:00:00Z`))}
         </span>
@@ -150,7 +150,7 @@ export function ReportForm({ report }: { report: ReportCard }) {
           {feedback?.message && (
             <span
               role="status"
-              className={`text-xs ${feedback.ok ? "text-state-approved" : "text-state-changes"}`}
+              className={`text-xs ${feedback.ok ? "text-state-approved-ink" : "text-state-changes-ink"}`}
             >
               {feedback.message}
             </span>

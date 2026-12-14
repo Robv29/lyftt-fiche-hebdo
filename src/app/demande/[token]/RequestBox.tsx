@@ -57,7 +57,7 @@ export function RequestBox({ token, clientName }: { token: string; clientName: s
   if (result?.ok) {
     return (
       <section className="rounded-[24px] border border-state-approved/30 bg-state-approved/5 p-6 text-center">
-        <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-state-approved/10 text-2xl text-state-approved" aria-hidden="true">✓</span>
+        <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-state-approved/10 text-2xl text-state-approved-ink" aria-hidden="true">✓</span>
         <h2 className="mt-4 text-lg font-semibold">{result.message}</h2>
         {result.reference && (
           <p className="mt-2 text-sm text-ink-soft">
@@ -135,7 +135,7 @@ export function RequestBox({ token, clientName }: { token: string; clientName: s
       </div>
 
       {result && !result.ok && (
-        <p className="rounded-xl border border-state-changes/30 bg-state-changes/5 px-4 py-3 text-sm text-state-changes">
+        <p className="rounded-xl border border-state-changes/30 bg-state-changes/5 px-4 py-3 text-sm text-state-changes-ink">
           {result.message}
         </p>
       )}

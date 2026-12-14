@@ -87,8 +87,8 @@ export function ReviewBoard({
           role="status"
           className={`mb-5 rounded-xl border px-4 py-3 text-sm ${
             feedback.ok
-              ? "border-state-approved/30 bg-state-approved/5 text-state-approved"
-              : "border-state-changes/30 bg-state-changes/5 text-state-changes"
+              ? "border-state-approved/30 bg-state-approved/5 text-state-approved-ink"
+              : "border-state-changes/30 bg-state-changes/5 text-state-changes-ink"
           }`}
         >
           {feedback.message}
@@ -216,7 +216,7 @@ export function ReviewBoard({
             >
               {thanked ? (
                 <div className="text-center">
-                  <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-state-approved/10 text-2xl text-state-approved" aria-hidden="true">
+                  <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-state-approved/10 text-2xl text-state-approved-ink" aria-hidden="true">
                     ✓
                   </span>
                   <h2 className="mt-4 font-semibold">Merci pour votre retour</h2>
@@ -386,7 +386,7 @@ function PublicationCard({
       {isFormOpen && (
         <div className="px-4 pb-4">
           {needsDuplicateConfirmation && (
-            <p className="mb-3 rounded-md border border-state-progress/30 bg-state-progress/5 px-3 py-2 text-xs text-state-progress">
+            <p className="mb-3 rounded-md border border-state-progress/30 bg-state-progress/5 px-3 py-2 text-xs text-state-progress-ink">
               Envoyez à nouveau pour confirmer la création d&apos;une seconde demande.
             </p>
           )}
@@ -405,12 +405,12 @@ function PublicationCard({
 function StatusBadge({ item }: { item: ReviewItem }) {
   const label = ITEM_APPROVAL_STATUS_LABELS[item.approvalStatus];
   const tone = ["approved", "approved_after_fix"].includes(item.approvalStatus)
-    ? "bg-state-approved/10 text-state-approved"
+    ? "bg-state-approved/10 text-state-approved-ink"
     : item.approvalStatus === "changes_requested"
-      ? "bg-state-changes/10 text-state-changes"
+      ? "bg-state-changes/10 text-state-changes-ink"
       : item.approvalStatus === "pending"
         ? "bg-canvas text-ink-soft"
-        : "bg-state-progress/10 text-state-progress";
+        : "bg-state-progress/10 text-state-progress-ink";
 
   return <span className={`badge ${tone}`}>{label}</span>;
 }

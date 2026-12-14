@@ -73,7 +73,7 @@ export function RequestLinkButton({ clients }: { clients: { id: string; name: st
       </div>
 
       {url && <p className="mt-2 break-all rounded-xl bg-canvas px-3 py-2 text-[11px] text-ink-soft">{url}</p>}
-      {error && <p className="mt-2 text-xs text-state-changes">{error}</p>}
+      {error && <p className="mt-2 text-xs text-state-changes-ink">{error}</p>}
     </section>
   );
 }

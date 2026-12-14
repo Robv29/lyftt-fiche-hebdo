@@ -52,7 +52,7 @@ export function RequestForm({ token, clientName }: { token: string; clientName: 
       className="card space-y-5 p-5 sm:p-6"
     >
       {feedback && (
-        <p className={`rounded-xl border px-4 py-3 text-sm ${feedback.ok ? "border-state-approved/30 bg-state-approved/5 text-state-approved" : "border-state-changes/30 bg-state-changes/5 text-state-changes"}`}>
+        <p className={`rounded-xl border px-4 py-3 text-sm ${feedback.ok ? "border-state-approved/30 bg-state-approved/5 text-state-approved-ink" : "border-state-changes/30 bg-state-changes/5 text-state-changes-ink"}`}>
           {feedback.message}
         </p>
       )}

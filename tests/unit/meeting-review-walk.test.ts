@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   REVIEW_CARD_ORDER,
+  quietMeasuresLine,
   reviewCardReading,
+  reviewWalk,
   type ReviewWalkInput,
 } from "@/lib/domain/meeting-review-walk";
 import type { MeetingReviewStats } from "@/lib/domain/weekly-meeting";
@@ -37,7 +39,7 @@ function input(review: Partial<MeetingReviewStats> = {}, response: Partial<Ticke
 }
 
 describe("les mesures passées une par une", () => {
-  it("couvre les sept cartes, sans trou ni doublon", () => {
+  it("couvre toutes les cartes, sans trou ni doublon", () => {
     expect(new Set(REVIEW_CARD_ORDER).size).toBe(REVIEW_CARD_ORDER.length);
     for (const card of REVIEW_CARD_ORDER) {
       const { reading } = reviewCardReading(card, input());
@@ -45,9 +47,55 @@ describe("les mesures passées une par une", () => {
     }
   });
 
-  it("finit sur la parole du client : c'est le chiffre qu'on emporte", () => {
+  it("ouvre sur la couverture de production et finit sur la parole du client", () => {
+    /*
+     * L'ordre a été revu : ouvrir sur le délai de réponse revenait à ouvrir sur
+     * « aucune correction jugeable » la plupart des lundis. Les fiches, elles,
+     * ont toujours quelque chose à dire.
+     */
+    expect(REVIEW_CARD_ORDER[0]).toBe("fiches");
     expect(REVIEW_CARD_ORDER[REVIEW_CARD_ORDER.length - 1]).toBe("satisfaction");
-    expect(REVIEW_CARD_ORDER[0]).toBe("reponse");
+  });
+
+  it("dit la couverture avant le retard : combien de clients ont reçu leur fiche", () => {
+    const { reading, todo } = reviewCardReading("fiches", input({
+      sheetsOnTime: 14, sheetsLate: 1, sheetsMissing: 22,
+    }));
+    expect(reading).toContain("15 clients sur 37 ont reçu leur fiche");
+    expect(todo).toContain("client par client");
+  });
+
+  describe("les mesures muettes", () => {
+    it("retire du parcours celles qui n'ont rien à dire, et les nomme", () => {
+      const walk = reviewWalk(input({ sheetsOnTime: 3 }));
+      expect(walk.cards).toEqual(["fiches"]);
+      expect(walk.quiet).toEqual(["publications", "reponse", "motifs", "charge", "satisfaction"]);
+      expect(quietMeasuresLine(walk.quiet))
+        .toBe("Rien à signaler sur les publications, le délai de réponse, les retours clients, la charge de l’équipe et la satisfaction.");
+    });
+
+    it("garde toujours une mesure à l'écran : un moment vide se lirait comme une panne", () => {
+      const walk = reviewWalk(input());
+      expect(walk.cards).toEqual(["fiches"]);
+      expect(walk.quiet).not.toContain("fiches");
+    });
+
+    it("garde une mesure qui va bien : « toutes les fiches sont parties » est une nouvelle", () => {
+      const walk = reviewWalk(input({ sheetsOnTime: 12 }));
+      expect(walk.cards).toContain("fiches");
+      expect(reviewCardReading("fiches", input({ sheetsOnTime: 12 })).todo).toBe("");
+    });
+
+    it("garde une mesure qui a une consigne, même sans rien de mesuré par ailleurs", () => {
+      const walk = reviewWalk(input({
+        satisfaction: { percentage: null, answers: 0, eligible: 4, responseRate: 0, unhappy: 0, unhappyClients: [] },
+      }));
+      expect(walk.cards).toContain("satisfaction");
+    });
+
+    it("ne dit rien quand tout a parlé", () => {
+      expect(quietMeasuresLine([])).toBe("");
+    });
   });
 
   /*
@@ -70,22 +118,26 @@ describe("les mesures passées une par une", () => {
     expect(todo).toContain("qui reprend");
   });
 
-  it("traite un motif qui revient comme une consigne à changer, pas comme un incident", () => {
-    const { reading, todo } = reviewCardReading("revient", input({
+  it("traite un motif qui revient comme une consigne à changer, et le nomme", () => {
+    // Ce qui se répète passe devant le classement des motifs : c'est la partie
+    // nominative, et elle occupait un écran séparé qui disait la même chose.
+    const { reading, todo } = reviewCardReading("motifs", input({
+      correctionsTotal: 3,
+      motifs: [{ label: "Hashtags", now: 2, before: 1 }],
       repeats: [{ clientName: "Alpha", repeats: [{ label: "Hashtags", now: 2, before: 1 }] }],
     }));
-    expect(reading).toContain("1 client");
+    expect(reading).toContain("Alpha");
     expect(reading).toContain("consigne qui n'est pas passée");
     expect(todo).not.toBe("");
   });
 
   it("distingue une fiche jamais partie d'une fiche en retard", () => {
     const missing = reviewCardReading("fiches", input({ sheetsOnTime: 3, sheetsMissing: 2 }));
-    expect(missing.reading).toContain("2 ne sont jamais parties");
-    expect(missing.todo).toContain("une semaine que le client n'a pas vue");
+    expect(missing.reading).toContain("2 n'ont rien reçu");
+    expect(missing.todo).toContain("Une semaine sans fiche");
 
     const late = reviewCardReading("fiches", input({ sheetsOnTime: 3, sheetsLate: 1 }));
-    expect(late.reading).toContain("1 est partie en retard");
+    expect(late.reading).toContain("a reçu sa fiche en retard");
     expect(late.todo).toContain("retardé l'envoi");
   });
 

@@ -63,7 +63,7 @@ export default async function ReunionPasseePage({
     return (
       <div className="space-y-6">
         <PageHeader eyebrow="Réunion" title="Réunion passée"/>
-        <p className="card px-4 py-8 text-center text-sm text-state-changes">
+        <p className="card px-4 py-8 text-center text-sm text-state-changes-ink">
           La réunion n’a pas pu être chargée. L’erreur technique est : {message}
         </p>
       </div>

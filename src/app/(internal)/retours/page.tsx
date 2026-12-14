@@ -245,7 +245,7 @@ export default async function TicketsPage({
                           : <span className={`badge ${wish ? "bg-[#f1f8e4] text-[#4d7c0f]" : "bg-[#e8f2ff] text-[#0b5e9f]"}`}>{wish ? "Envie du client" : "Hors publication"}</span>
                       )}
                       {ticket.priority !== "normal" && (
-                        <span className="badge bg-state-progress/10 text-state-progress">
+                        <span className="badge bg-state-progress/10 text-state-progress-ink">
                           {ticketPriorityLabel(ticket.priority)}
                         </span>
                       )}
@@ -260,7 +260,7 @@ export default async function TicketsPage({
                       */}
                       {due && (
                         <span
-                          className={urgent ? "text-state-changes" : "text-ink-faint"}
+                          className={urgent ? "text-state-changes-ink" : "text-ink-faint"}
                         >
                           {due.isOverdue ? `en retard de ${due.label.replace("en retard de ", "")}` : due.label}
                         </span>

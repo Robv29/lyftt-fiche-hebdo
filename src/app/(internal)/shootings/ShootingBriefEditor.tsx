@@ -411,7 +411,7 @@ export function ShootingBriefEditor({
             {completeness.missing
               .filter((gap) => gap.step === step)
               .map((gap) => (
-                <li key={gap.reason} className="text-[11px] leading-relaxed text-state-changes">{gap.reason}</li>
+                <li key={gap.reason} className="text-[11px] leading-relaxed text-state-changes-ink">{gap.reason}</li>
               ))}
           </ul>
         )}
@@ -440,7 +440,7 @@ export function ShootingBriefEditor({
           </button>
         )}
         {feedback?.message && (
-          <span role="status" className={`text-[11px] ${feedback.ok ? "text-state-approved" : "text-state-changes"}`}>
+          <span role="status" className={`text-[11px] ${feedback.ok ? "text-state-approved-ink" : "text-state-changes-ink"}`}>
             {feedback.message}
           </span>
         )}
@@ -1167,7 +1167,7 @@ function BriefTree({
                       || gap.series === (branch === "themes_photo" ? "photo" : "video"))))
               .slice(0, 3)
               .map((gap) => (
-                <li key={gap.reason} className="text-xs leading-relaxed text-state-changes">{gap.reason}</li>
+                <li key={gap.reason} className="text-xs leading-relaxed text-state-changes-ink">{gap.reason}</li>
               ))}
           </ul>
         )}
@@ -1204,7 +1204,7 @@ function BriefTree({
         <BriefStateBadge complete={completeness.complete} missing={completeness.missing.length}/>
         <PdfLink budgetLineId={budgetLineId} beforeOpen={flush}/>
         {feedback?.message && (
-          <span role="status" className={`text-xs ${feedback.ok ? "text-state-approved" : "text-state-changes"}`}>
+          <span role="status" className={`text-xs ${feedback.ok ? "text-state-approved-ink" : "text-state-changes-ink"}`}>
             {feedback.message}
           </span>
         )}
@@ -1659,7 +1659,7 @@ function ThemeCard({
                 <button type="button" aria-label="Descendre" className="px-1 hover:text-ink" onClick={() => onMove(1)}>↓</button>
               </>
             )}
-            <button type="button" className="px-1 hover:text-state-changes" onClick={onRemove}>Retirer</button>
+            <button type="button" className="px-1 hover:text-state-changes-ink" onClick={onRemove}>Retirer</button>
           </div>
         )}
       </div>
@@ -1735,7 +1735,7 @@ function ThemeCard({
               onChange={(event) => onChange({ hook: event.target.value })}
             />
             {theme.hook.trim().length > 0 && theme.hook.trim().length < HOOK_MIN_LENGTH && (
-              <p className="mt-0.5 text-[10px] text-state-changes">
+              <p className="mt-0.5 text-[10px] text-state-changes-ink">
                 Un hook se dit à voix haute : écrivez la phrase, pas l’intention.
               </p>
             )}

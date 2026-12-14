@@ -50,7 +50,7 @@ export function WeeklyAdviceCompute() {
         {feedback && (
           <p
             role="status"
-            className={`mt-2 text-xs ${feedback.ok ? "text-state-approved" : "text-state-changes"}`}
+            className={`mt-2 text-xs ${feedback.ok ? "text-state-approved-ink" : "text-state-changes-ink"}`}
           >
             {feedback.message}
           </p>

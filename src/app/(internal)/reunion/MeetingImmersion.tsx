@@ -5,7 +5,7 @@ import { Icon } from "@/components/Icon";
 import { Portal } from "@/components/Portal";
 import { claimModalFloor, releaseModalFloor } from "@/components/modalFloor";
 import { useModalChrome } from "@/components/useModalChrome";
-import { REVIEW_CARD_ORDER } from "@/lib/domain/meeting-review-walk";
+import { quietMeasuresLine, reviewWalk, type ReviewWalk } from "@/lib/domain/meeting-review-walk";
 import { SIGNAL_SCALE, type SignalLevel } from "@/lib/domain/meeting-signal";
 import {
   firstPendingFolder,
@@ -173,6 +173,16 @@ function ImmersionSurface({
   const live = useMeetingLive();
   const { meeting, scan, reviews, team, briefs, actions, progress } = workspace;
 
+  /*
+   * Le parcours des mesures de la semaine, muettes retirées. Calculé une fois :
+   * les dossiers du premier moment et la surface lisent la même liste, sinon le
+   * bouton annoncerait « 2 sur 6 » pour une carte qui n'existe pas.
+   */
+  const walk = useMemo(
+    () => reviewWalk({ review: workspace.review, response: scan.response }),
+    [workspace.review, scan.response],
+  );
+
   const owners = useMemo(
     () => team.map((member) => ({ id: member.profileId, name: member.name })),
     [team],
@@ -270,13 +280,17 @@ function ImmersionSurface({
 
   const folders: MeetingFolder[] = useMemo(() => {
     /*
-     * Les mesures de la semaine passée, une par une. `done: true` partout :
-     * rien ne s'y remplit, et un dossier « à traiter » aurait fait croire à du
-     * travail en attente dans la barre du bas. L'avancée revient alors au
-     * dossier suivant, ce qui est exactement ce qu'on veut ici.
+     * Les mesures de la semaine passée, une par une — et **seulement celles qui
+     * ont quelque chose à dire**. Sur les volumes réels, quatre des six disent
+     * couramment « rien à mesurer » : les afficher quand même faisait défiler
+     * des écrans vides avant d'arriver à ce qui compte. Les muettes sont
+     * nommées dans la phrase qui ferme le moment, donc rien n'est caché.
+     *
+     * `done: true` partout : rien ne s'y remplit, et un dossier « à traiter »
+     * aurait fait croire à du travail en attente dans la barre du bas.
      */
     if (stageKey === "mise_en_route") {
-      return REVIEW_CARD_ORDER.map((card) => ({ key: card, done: true }));
+      return walk.cards.map((card) => ({ key: card, done: true }));
     }
     if (stageKey === "clients") {
       return clientOrder.map((line) => ({ key: line.clientId, done: posed.has(line.clientId) }));
@@ -294,7 +308,7 @@ function ImmersionSurface({
       }));
     }
     return [];
-  }, [stageKey, clientOrder, posed, scan.subjects, written, briefable]);
+  }, [stageKey, clientOrder, posed, scan.subjects, written, briefable, walk]);
 
   const safeCursor = folders.length === 0 ? 0 : Math.min(cursor, folders.length - 1);
 
@@ -500,6 +514,7 @@ function ImmersionSurface({
                 clientOrder={clientOrder}
                 shootings={briefable}
                 briefByLine={briefByLine}
+                walk={walk}
               />
             </div>
           </div>
@@ -521,7 +536,7 @@ function ImmersionSurface({
             <div className="mx-auto mb-2.5 w-full max-w-6xl px-4 sm:px-8">
               <p
                 role="alert"
-                className="flex items-start gap-2 rounded-xl border border-state-changes/30 bg-state-changes/5 px-3.5 py-2.5 text-sm text-state-changes"
+                className="flex items-start gap-2 rounded-xl border border-state-changes/30 bg-state-changes/5 px-3.5 py-2.5 text-sm text-state-changes-ink"
               >
                 <Icon name="warning" className="mt-0.5 h-4 w-4 shrink-0" />
                 <span className="min-w-0 flex-1">
@@ -604,7 +619,10 @@ function StageBody({
   clientOrder,
   shootings,
   briefByLine,
+  walk,
 }: {
+  /** Les mesures à passer, muettes retirées, calculées par la surface. */
+  walk: ReviewWalk;
   stageKey: MeetingRunStageKey;
   cursor: number;
   workspace: MeetingWorkspace;
@@ -634,8 +652,17 @@ function StageBody({
           <WeekReview
             review={review}
             response={scan.response}
-            focus={REVIEW_CARD_ORDER[Math.min(cursor, REVIEW_CARD_ORDER.length - 1)]}
+            focus={walk.cards[Math.min(cursor, walk.cards.length - 1)]!}
           />
+          {/*
+            Les mesures sans rien à dire, nommées sur la dernière carte : une
+            mesure retirée du parcours n'est pas une mesure cachée.
+          */}
+          {cursor >= walk.cards.length - 1 && walk.quiet.length > 0 && (
+            <p className="border-t border-line px-5 py-3.5 text-base leading-relaxed text-ink-soft">
+              {quietMeasuresLine(walk.quiet)}
+            </p>
+          )}
         </section>
 
         {/*

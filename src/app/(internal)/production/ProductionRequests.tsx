@@ -285,7 +285,7 @@ export function ProductionRequests({
       </div>
 
       {feedback?.message && (
-        <p className={`rounded-xl border px-4 py-3 text-sm ${feedback.ok ? "border-state-approved/30 bg-state-approved/5 text-state-approved" : "border-state-changes/30 bg-state-changes/5 text-state-changes"}`}>
+        <p className={`rounded-xl border px-4 py-3 text-sm ${feedback.ok ? "border-state-approved/30 bg-state-approved/5 text-state-approved-ink" : "border-state-changes/30 bg-state-changes/5 text-state-changes-ink"}`}>
           {feedback.message}
         </p>
       )}
@@ -391,7 +391,7 @@ export function ProductionRequests({
                 <span className="text-xs text-ink-soft">Exemple joint</span>
                 <button
                   type="button"
-                  className="ml-auto text-xs text-state-changes hover:underline"
+                  className="ml-auto text-xs text-state-changes-ink hover:underline"
                   onClick={() => setReference(null)}
                 >
                   Retirer
@@ -434,7 +434,7 @@ export function ProductionRequests({
               onClick={() => setScope(item.key)}
               className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
                 scope === item.key ? "bg-[#1176d3] text-white"
-                : item.alert ? "bg-state-changes/10 text-state-changes ring-1 ring-state-changes/20 hover:bg-state-changes/15"
+                : item.alert ? "bg-state-changes/10 text-state-changes-ink ring-1 ring-state-changes/20 hover:bg-state-changes/15"
                 : "bg-white text-ink-soft ring-1 ring-line hover:bg-canvas"
               }`}
             >
@@ -636,8 +636,8 @@ function RequestCard({
             renoncer à ce qui est encore tenable.
           */}
           <span className={`badge shrink-0 ${
-            request.urgency === "overdue" ? "bg-state-changes/10 text-state-changes"
-            : request.urgency === "due_tomorrow" ? "bg-state-progress/10 text-state-progress"
+            request.urgency === "overdue" ? "bg-state-changes/10 text-state-changes-ink"
+            : request.urgency === "due_tomorrow" ? "bg-state-progress/10 text-state-progress-ink"
             : "bg-canvas text-ink-soft"
           }`}>
             {request.urgency === "overdue" ? "En retard · "
@@ -760,7 +760,7 @@ function RequestCard({
             {request.canDelete && (
               <button
                 type="button"
-                className="ml-auto text-xs text-state-changes hover:underline"
+                className="ml-auto text-xs text-state-changes-ink hover:underline"
                 disabled={pending}
                 onClick={() => {
                   if (window.confirm(`Retirer la commande « ${request.title} » ?`)) onDelete();

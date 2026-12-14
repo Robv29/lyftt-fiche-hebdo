@@ -65,7 +65,7 @@ function ClassifyRow({ row, today }: { row: ShootingToClassify; today: string })
       <li className="px-5 py-4">
         <p className="text-sm">
           <strong>{row.clientName}</strong>
-          <span className="ml-2 text-state-approved" role="status">{done}</span>
+          <span className="ml-2 text-state-approved-ink" role="status">{done}</span>
         </p>
       </li>
     );
@@ -197,7 +197,7 @@ function ClassifyRow({ row, today }: { row: ShootingToClassify; today: string })
             {pending ? "Enregistrement…" : "Enregistrer"}
           </button>
           {feedback && (
-            <p className={`text-xs ${feedback.ok ? "text-state-approved" : "text-state-changes"}`} role="status">
+            <p className={`text-xs ${feedback.ok ? "text-state-approved-ink" : "text-state-changes-ink"}`} role="status">
               {feedback.message}
             </p>
           )}

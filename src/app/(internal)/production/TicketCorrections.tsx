@@ -161,9 +161,9 @@ function TicketCard({ ticket, canValidate }: { ticket: TicketCorrectionRow; canV
             </div>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {ticket.priorityLabel && <span className="badge bg-state-changes/10 text-state-changes">{ticket.priorityLabel}</span>}
+            {ticket.priorityLabel && <span className="badge bg-state-changes/10 text-state-changes-ink">{ticket.priorityLabel}</span>}
             {ticket.dueLabel && (
-              <span className={`badge ${ticket.overdue ? "bg-state-changes/10 text-state-changes" : "bg-canvas text-ink-soft"}`}>
+              <span className={`badge ${ticket.overdue ? "bg-state-changes/10 text-state-changes-ink" : "bg-canvas text-ink-soft"}`}>
                 {ticket.dueLabel}
               </span>
             )}
@@ -179,7 +179,7 @@ function TicketCard({ ticket, canValidate }: { ticket: TicketCorrectionRow; canV
 
       <div className="border-t bg-[#fbfcfe] p-5">
         {feedback?.message && (
-          <p className={`mb-3 rounded-xl border px-3 py-2 text-xs ${feedback.ok ? "border-state-approved/30 bg-state-approved/5 text-state-approved" : "border-state-changes/30 bg-state-changes/5 text-state-changes"}`}>
+          <p className={`mb-3 rounded-xl border px-3 py-2 text-xs ${feedback.ok ? "border-state-approved/30 bg-state-approved/5 text-state-approved-ink" : "border-state-changes/30 bg-state-changes/5 text-state-changes-ink"}`}>
             {feedback.message}
           </p>
         )}
@@ -209,7 +209,7 @@ function TicketCard({ ticket, canValidate }: { ticket: TicketCorrectionRow; canV
           </div>
         ) : validated ? (
           <div className="space-y-2">
-            <span className="badge bg-[#e8f8f1] text-state-approved">Version corrigée prête</span>
+            <span className="badge bg-[#e8f8f1] text-state-approved-ink">Version corrigée prête</span>
             <p className="text-xs leading-relaxed text-ink-faint">
               Le lien de validation a été préparé. L’envoi au client se marque depuis le ticket.
             </p>
@@ -228,7 +228,7 @@ function TicketCard({ ticket, canValidate }: { ticket: TicketCorrectionRow; canV
               onClick={() => inputRef.current?.click()}
               className={`cursor-pointer rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors ${dragging ? "border-[#1468ff] bg-[#f0f6ff]" : delivered ? "border-state-approved/50 bg-state-approved/5" : "border-line bg-white hover:bg-canvas"}`}
             >
-              <Icon name={delivered ? "check" : "upload"} className={`mx-auto h-5 w-5 ${delivered ? "text-state-approved" : "text-ink-faint"}`}/>
+              <Icon name={delivered ? "check" : "upload"} className={`mx-auto h-5 w-5 ${delivered ? "text-state-approved-ink" : "text-ink-faint"}`}/>
               <p className="mt-2 text-xs font-semibold">
                 {sending || pending ? "Envoi…" : delivered ? "Déposer une nouvelle version" : `Glissez ${ticket.category === "video" ? "la vidéo corrigée" : "le fichier corrigé"} ici`}
               </p>
@@ -261,7 +261,7 @@ function TicketCard({ ticket, canValidate }: { ticket: TicketCorrectionRow; canV
         */}
         {handoff?.reviewUrl && (
           <div className="mt-4 space-y-2 rounded-xl border border-state-approved/30 bg-state-approved/5 p-3">
-            <strong className="text-xs text-state-approved">Lien de validation pour le client</strong>
+            <strong className="text-xs text-state-approved-ink">Lien de validation pour le client</strong>
             <p className="break-all rounded-lg bg-white px-2 py-1.5 text-[11px] text-ink-soft">{handoff.reviewUrl}</p>
             <div className="flex flex-wrap items-center gap-2">
               <button

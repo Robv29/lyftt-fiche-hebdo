@@ -39,7 +39,7 @@ export function ClientLogoField({
 
         <div className="min-w-0">
           <label className="label" htmlFor={id}>
-            Logo du client {required ? <span className="text-state-changes">*</span> : null}
+            Logo du client {required ? <span className="text-state-changes-ink">*</span> : null}
           </label>
           <p className="mb-3 text-xs leading-relaxed text-ink-faint">
             Il apparaîtra sur le dossier, la fiche hebdomadaire et le lien de validation envoyé au client.
@@ -84,8 +84,8 @@ export function ClientLogoField({
           <p id={`${id}-help`} className="mt-2 text-[11px] text-ink-faint">
             PNG, JPEG ou WEBP · 3 Mo maximum · fond transparent recommandé.
           </p>
-          {fileName && <p className="mt-1 truncate text-[11px] font-medium text-state-approved">Prêt à enregistrer : {fileName}</p>}
-          {error && <p id={`${id}-error`} role="alert" className="mt-1 text-xs text-state-changes">{error}</p>}
+          {fileName && <p className="mt-1 truncate text-[11px] font-medium text-state-approved-ink">Prêt à enregistrer : {fileName}</p>}
+          {error && <p id={`${id}-error`} role="alert" className="mt-1 text-xs text-state-changes-ink">{error}</p>}
         </div>
       </div>
     </section>

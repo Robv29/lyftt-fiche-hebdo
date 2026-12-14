@@ -190,7 +190,7 @@ export function WeekReview({
 
   const render = (card: ReviewCardKey) => {
     switch (card) {
-      // 1. La réponse au client : la question de production numéro un.
+      // La réponse au client : la question de production numéro un.
       case "reponse":
         return panel(card, answer.level, (
           <>
@@ -213,48 +213,22 @@ export function WeekReview({
           </>
         ));
 
-      // 2. Ce qui revient : le seul bloc qui réclame une décision nominative.
-      case "revient":
-        return panel(card, review.repeats.length > 0 ? "alert" : "ok", (
-          <>
-            <p className="eyebrow">Ce qui revient d’une semaine sur l’autre</p>
-            {review.repeats.length === 0 ? (
-              <p className={`mt-1.5 flex items-start gap-1.5 leading-relaxed ${SIGNAL_SCALE.ok.text} ${bodyText}`}>
-                <Icon name="check" className="mt-0.5 h-4 w-4 shrink-0"/>
-                Aucun motif ne se répète chez un même client.
-              </p>
-            ) : (
-              <ul className="mt-2 space-y-1.5">
-                {review.repeats.map((entry) => (
-                  <li key={entry.clientName} className={`leading-relaxed ${bodyText}`}>
-                    <span className="font-semibold">{entry.clientName}</span>
-                    <span className="text-ink-soft">
-                      {" — "}
-                      {entry.repeats.map((repeat) => `${repeat.label} ×${repeat.now} après ×${repeat.before}`).join(", ")}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        ));
-
-      // 3. Les fiches : parties à temps, en retard, jamais envoyées.
+      // Les fiches : parties à temps, en retard, jamais envoyées.
       case "fiches":
         return panel(card, "neutral", (
           <SplitBar
-            title={`Fiches de la semaine (${sheetsTotal} client${sheetsTotal > 1 ? "s" : ""})`}
+            title={`Fiches de la semaine — ${sheetsTotal} client${sheetsTotal > 1 ? "s" : ""} actif${sheetsTotal > 1 ? "s" : ""}`}
             empty="Aucun client à passer en revue."
             slices={[
               { label: "parties à temps", value: review.sheetsOnTime, level: "ok" },
               { label: "parties en retard", value: review.sheetsLate, level: "watch" },
-              { label: "jamais envoyées", value: review.sheetsMissing, level: "alert" },
+              { label: "rien reçu cette semaine", value: review.sheetsMissing, level: "alert" },
             ]}
             big={big}
           />
         ));
 
-      // 4. Les publications : quatre tranches qui s'additionnent.
+      // Les publications : quatre tranches qui s'additionnent.
       case "publications":
         return panel(card, "neutral", (
           <SplitBar
@@ -270,10 +244,28 @@ export function WeekReview({
           />
         ));
 
-      // 5. Les motifs, sur deux semaines, avec leur n.
+      // Les motifs, sur deux semaines, avec leur n — et ce qui revient en tête.
       case "motifs":
-        return panel(card, "neutral", (
+        return panel(card, review.repeats.length > 0 ? "alert" : "neutral", (
           <>
+            {/*
+              * Ce qui se répète chez un même client, en tête de la carte : c'est
+              * la partie nominative, la seule qui appelle une décision. Elle
+              * occupait un écran séparé qui affichait la même donnée.
+              */}
+            {review.repeats.length > 0 && (
+              <ul className="mb-3 space-y-1.5 border-b border-line pb-3">
+                {review.repeats.map((entry) => (
+                  <li key={entry.clientName} className={`leading-relaxed ${bodyText}`}>
+                    <span className={`font-semibold ${SIGNAL_SCALE.alert.text}`}>{entry.clientName}</span>
+                    <span className="text-ink-soft">
+                      {" — "}
+                      {entry.repeats.map((repeat) => `${repeat.label} ×${repeat.now} après ×${repeat.before}`).join(", ")}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <p className={`font-semibold ${big ? "text-lg" : "text-base"}`}>Retours clients par motif</p>
               <p className={`text-ink-soft ${sideText}`}>
@@ -315,7 +307,7 @@ export function WeekReview({
           </>
         ));
 
-      // 6. La charge : à qui on confie la suite.
+      // La charge : à qui on confie la suite.
       case "charge":
         return panel(card, "neutral", (
           <>
@@ -361,7 +353,7 @@ export function WeekReview({
           </>
         ), true);
 
-      // 7. La parole du client. Jamais une moyenne seule.
+      // La parole du client. Jamais une moyenne seule.
       case "satisfaction": {
         /*
          * Le niveau vient de la **moyenne**, pas du seul compte de notes

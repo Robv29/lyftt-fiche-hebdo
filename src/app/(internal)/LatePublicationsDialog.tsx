@@ -277,7 +277,7 @@ export function LatePublicationsDialog({
             <p
               role="status"
               className={confirmed > 0 && count > 0 && feedback?.ok
-                ? "rounded-xl bg-[#f6fdf9] px-4 py-2.5 text-center text-xs text-state-approved"
+                ? "rounded-xl bg-[#f6fdf9] px-4 py-2.5 text-center text-xs text-state-approved-ink"
                 : "sr-only"}
             >
               {liveMessage}
@@ -315,7 +315,7 @@ export function LatePublicationsDialog({
                           </span>
                         )}
                         {feedback && !feedback.ok && feedback.itemId === item.id && (
-                          <span role="alert" className="mt-1 block text-xs leading-relaxed text-state-changes">
+                          <span role="alert" className="mt-1 block text-xs leading-relaxed text-state-changes-ink">
                             {feedback.text}
                           </span>
                         )}

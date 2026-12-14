@@ -49,8 +49,8 @@ export function UserAdmin({
         <div
           className={`rounded-md border px-4 py-3 text-sm ${
             feedback.ok
-              ? "border-state-approved/30 bg-state-approved/5 text-state-approved"
-              : "border-state-changes/30 bg-state-changes/5 text-state-changes"
+              ? "border-state-approved/30 bg-state-approved/5 text-state-approved-ink"
+              : "border-state-changes/30 bg-state-changes/5 text-state-changes-ink"
           }`}
         >
           <p>{feedback.message}</p>
@@ -225,7 +225,7 @@ export function UserAdmin({
                 ) : (
                   <button
                     type="button"
-                    className="btn-secondary py-1 text-xs text-state-changes"
+                    className="btn-secondary py-1 text-xs text-state-changes-ink"
                     disabled={pending || member.id === currentProfileId}
                     onClick={() => {
                       setFeedback(null);

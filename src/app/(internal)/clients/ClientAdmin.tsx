@@ -45,7 +45,7 @@ function fieldProps(errors: FieldErrors, name: string, base = "field") {
   };
 }
 
-function FieldError({ errors, name, tone = "text-state-changes" }: { errors: FieldErrors; name: string; tone?: string }) {
+function FieldError({ errors, name, tone = "text-state-changes-ink" }: { errors: FieldErrors; name: string; tone?: string }) {
   const message = errors?.[name];
   if (!message) return null;
   return <p className={`mt-1 text-xs ${tone}`} role="alert">{message}</p>;
@@ -204,8 +204,8 @@ export function ClientAdmin({
         <p
           className={`rounded-md border px-4 py-3 text-sm ${
             feedback.ok
-              ? "border-state-approved/30 bg-state-approved/5 text-state-approved"
-              : "border-state-changes/30 bg-state-changes/5 text-state-changes"
+              ? "border-state-approved/30 bg-state-approved/5 text-state-approved-ink"
+              : "border-state-changes/30 bg-state-changes/5 text-state-changes-ink"
           }`}
         >
           {feedback.message}
@@ -351,7 +351,7 @@ export function ClientAdmin({
                     {index > 0 && (
                       <button
                         type="button"
-                        className="text-xs text-state-changes hover:underline"
+                        className="text-xs text-state-changes-ink hover:underline"
                         onClick={() =>
                           setContactRows((rows) => rows.filter((id) => id !== rowId))
                         }
@@ -517,7 +517,7 @@ export function ClientAdmin({
                   {...fieldProps(fieldErrors,"tacitNotice")}
                   defaultValue="Sans retour avant cette échéance, les contenus seront considérés comme validés, selon les modalités prévues ensemble."
                 />
-                <p className="mt-1 text-xs text-state-progress">
+                <p className="mt-1 text-xs text-state-progress-ink">
                   La validation tacite ne s&apos;applique que si un message a bien été
                   envoyé et qu&apos;aucune demande n&apos;est en cours.
                 </p>
@@ -632,8 +632,8 @@ export function ClientAdmin({
                           />
                         </div>
                         {normalized && !isDuplicate && <p className="mt-1 truncate text-[11px] text-white/55">Sera enregistré : {normalized}</p>}
-                        {isDuplicate && <p className="mt-1 text-[11px] text-[#fda4af]">Choisissez un hashtag différent.</p>}
-                        {!isDuplicate && serverError && <p className="mt-1 text-[11px] text-[#fda4af]" role="alert">{serverError}</p>}
+                        {isDuplicate && <p className="mt-1 text-[11px] font-semibold text-state-changes-ink">Choisissez un hashtag différent.</p>}
+                        {!isDuplicate && serverError && <p className="mt-1 text-[11px] font-semibold text-state-changes-ink" role="alert">{serverError}</p>}
                       </div>
                     );
                   })}
@@ -677,18 +677,18 @@ export function ClientAdmin({
               phone={client.contactPhone}
               badges={<>
                 {lifecycle.state !== "active" && (
-                  <span className={`ml-2 badge ${lifecycle.state === "paused" ? "bg-state-progress/10 text-state-progress" : "bg-canvas text-ink-faint"}`}>
+                  <span className={`ml-2 badge ${lifecycle.state === "paused" ? "bg-state-progress/10 text-state-progress-ink" : "bg-canvas text-ink-faint"}`}>
                     {lifecycle.label}
                   </span>
                 )}
                 {client.approvalPolicy === "tacit_allowed" && (
-                  <span className="ml-2 badge bg-state-progress/10 text-state-progress">
+                  <span className="ml-2 badge bg-state-progress/10 text-state-progress-ink">
                     Validation tacite
                   </span>
                 )}
               </>}
               detail={lifecycle.detail
-                ? <p className={`mt-1 text-xs ${lifecycle.canProduce ? "text-ink-faint" : "text-state-progress"}`}>{lifecycle.detail}</p>
+                ? <p className={`mt-1 text-xs ${lifecycle.canProduce ? "text-ink-faint" : "text-state-progress-ink"}`}>{lifecycle.detail}</p>
                 : null}
               lines={<>
                 {/*
@@ -745,7 +745,7 @@ export function ClientAdmin({
                   {!readOnly && (
                     <button
                       type="button"
-                      className="order-3 grid h-11 w-11 shrink-0 place-items-center rounded-xl border bg-surface text-ink-faint transition-colors hover:text-state-changes"
+                      className="order-3 grid h-11 w-11 shrink-0 place-items-center rounded-xl border bg-surface text-ink-faint transition-colors hover:text-state-changes-ink"
                       disabled={pending}
                       onClick={() => run(() => setClientActive(client.id, !client.isActive))}
                       aria-label={client.isActive ? `Archiver ${client.name}` : `Réactiver ${client.name}`}

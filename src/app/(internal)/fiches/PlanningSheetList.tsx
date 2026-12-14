@@ -57,7 +57,7 @@ function ProgressBar({ percentage, label }: { percentage: number; label: string 
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-3 text-[11px] font-medium">
         <span className="text-ink-faint">{label}</span>
-        <span className={percentage === 100 ? "text-state-approved" : "text-[#0759e6]"}>{percentage}%</span>
+        <span className={percentage === 100 ? "text-state-approved-ink" : "text-[#0759e6]"}>{percentage}%</span>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-[#e8edf4]" role="progressbar" aria-label={`${label} : ${percentage}%`} aria-valuenow={percentage} aria-valuemin={0} aria-valuemax={100}>
         <span className={`block h-full origin-left rounded-full transition-transform duration-300 ${percentage === 100 ? "bg-state-approved" : "bg-[#1468ff]"}`} style={{ transform: `scaleX(${percentage / 100})` }}/>
@@ -184,8 +184,8 @@ export function PlanningSheetList({
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="truncate text-sm font-semibold">{entry.clientName}</h3>
-                      {entry.validated && <span className="badge gap-1 bg-[#e8f8f1] text-state-approved"><Icon name="check" className="h-3 w-3"/>Validée par le client</span>}
-                      {!entry.validated && entry.urgent && <span className="badge bg-state-changes/10 text-state-changes">Modification haute</span>}
+                      {entry.validated && <span className="badge gap-1 bg-[#e8f8f1] text-state-approved-ink"><Icon name="check" className="h-3 w-3"/>Validée par le client</span>}
+                      {!entry.validated && entry.urgent && <span className="badge bg-state-changes/10 text-state-changes-ink">Modification haute</span>}
                       {!entry.validated && !entry.urgent && entry.percentage < 100 && <span className="badge bg-[#fff7e6] text-[#8a5700]">À compléter</span>}
                     </div>
                     <p className="mt-1 text-xs text-ink-faint">Semaine {entry.isoWeek} · {entry.periodLabel}</p>
@@ -200,10 +200,10 @@ export function PlanningSheetList({
                 )}
 
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-xs">
-                  <span className={entry.validated ? "font-semibold text-state-approved" : "text-ink-soft"}>{entry.statusLabel}</span>
+                  <span className={entry.validated ? "font-semibold text-state-approved-ink" : "text-ink-soft"}>{entry.statusLabel}</span>
                   {/* Le pourcentage s'affiche sur toutes les cartes, y compris à 100 % : son absence
                       se lisait comme une donnée manquante plutôt que comme une fiche terminée. */}
-                  <span className={entry.percentage === 100 ? "font-semibold text-state-approved" : "text-ink-faint"}>
+                  <span className={entry.percentage === 100 ? "font-semibold text-state-approved-ink" : "text-ink-faint"}>
                     <strong className={entry.percentage === 100 ? "" : "text-[#0759e6]"}>{entry.percentage} %</strong>
                     {entry.percentage === 100 ? " · fiche complète" : ` · ${entry.completed}/${entry.total} éléments prêts`}
                   </span>

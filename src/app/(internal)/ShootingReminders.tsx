@@ -125,7 +125,7 @@ function ShootingRow({ row }: { row: ShootingReminderRow }) {
         </div>
         {row.plannedOn ? (
           <div className="flex flex-wrap items-center gap-2">
-            <span className="badge bg-[#e8f8f1] text-state-approved">
+            <span className="badge bg-[#e8f8f1] text-state-approved-ink">
               Calé le {formatShortDay(row.plannedOn)}
             </span>
             <button type="button" className="text-[11px] font-semibold text-[#0b63ad] hover:underline" onClick={() => setOpen((value) => !value)}>
@@ -133,7 +133,7 @@ function ShootingRow({ row }: { row: ShootingReminderRow }) {
             </button>
             <button
               type="button"
-              className="text-[11px] text-state-changes hover:underline"
+              className="text-[11px] text-state-changes-ink hover:underline"
               disabled={pending}
               onClick={() => {
                 if (!window.confirm("Annuler la date calée ? Le rappel se rouvrira.")) return;
@@ -149,7 +149,7 @@ function ShootingRow({ row }: { row: ShootingReminderRow }) {
             </button>
           </div>
         ) : (
-          <span className={`badge ${row.overdue ? "bg-state-changes/10 text-state-changes" : "bg-[#fff4e5] text-[#8a5700]"}`}>
+          <span className={`badge ${row.overdue ? "bg-state-changes/10 text-state-changes-ink" : "bg-[#fff4e5] text-[#8a5700]"}`}>
             {row.overdue ? "En retard" : "À caler"} · {formatShortDay(row.dueOn)}
           </span>
         )}
@@ -179,7 +179,7 @@ function ShootingRow({ row }: { row: ShootingReminderRow }) {
                 Message envoyé le {formatShortDay(row.reminderSentOn)}
               </span>
             )}
-            {copied && <span className="text-[11px] font-semibold text-state-approved">Copié</span>}
+            {copied && <span className="text-[11px] font-semibold text-state-approved-ink">Copié</span>}
           </div>
 
           {fallback && (
@@ -236,7 +236,7 @@ function ShootingRow({ row }: { row: ShootingReminderRow }) {
         </form>
       )}
 
-      {error && <p className="mt-2 text-xs text-state-changes">{error}</p>}
+      {error && <p className="mt-2 text-xs text-state-changes-ink">{error}</p>}
     </li>
   );
 }

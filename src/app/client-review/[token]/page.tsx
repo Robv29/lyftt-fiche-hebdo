@@ -102,7 +102,7 @@ export default async function ClientReviewPage({
           <p
             className={`mt-5 rounded-2xl border px-4 py-4 text-sm leading-relaxed ${
               deadlineInfo.isOverdue
-                ? "border-state-changes/30 bg-state-changes/5 text-state-changes"
+                ? "border-state-changes/30 bg-state-changes/5 text-state-changes-ink"
                 : "border-[#cbdff1] bg-white text-ink"
             }`}
           >
@@ -119,7 +119,7 @@ export default async function ClientReviewPage({
         )}
 
         {freshness.isStale && (
-          <p className="mt-3 rounded-2xl border border-state-progress/30 bg-state-progress/5 px-4 py-3 text-sm text-state-progress">
+          <p className="mt-3 rounded-2xl border border-state-progress/30 bg-state-progress/5 px-4 py-3 text-sm text-state-progress-ink">
             {freshness.banner}
           </p>
         )}

@@ -91,7 +91,7 @@ export function PublicationChecklist({ initialItems, nextWithContent }: { initia
     await navigator.clipboard.writeText(content); mark(item.id,"content");
   };
 
-  if (!items.length) return <div className="empty-state"><span className="empty-state-icon !bg-[#e8f8f1] !text-state-approved"><Icon name="check" className="h-6 w-6"/></span><h2 className="mt-4 font-semibold">Rien à publier</h2><p className="mt-1 max-w-sm text-sm text-ink-faint">Aucun contenu n’est planifié pour cette date.</p>{nextWithContent && <a href={`/publications?date=${nextWithContent}`} className="btn-secondary mt-4">Prochaine publication : {dayLabel(nextWithContent)}</a>}</div>;
+  if (!items.length) return <div className="empty-state"><span className="empty-state-icon !bg-[#e8f8f1] !text-state-approved-ink"><Icon name="check" className="h-6 w-6"/></span><h2 className="mt-4 font-semibold">Rien à publier</h2><p className="mt-1 max-w-sm text-sm text-ink-faint">Aucun contenu n’est planifié pour cette date.</p>{nextWithContent && <a href={`/publications?date=${nextWithContent}`} className="btn-secondary mt-4">Prochaine publication : {dayLabel(nextWithContent)}</a>}</div>;
 
   const complete=items.filter((item)=>item.publishedAt).length;
   const percentage=Math.round(complete/items.length*100);
@@ -105,7 +105,7 @@ export function PublicationChecklist({ initialItems, nextWithContent }: { initia
 
   return <div className="space-y-6">
     <section className="card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-center gap-3"><span className={`grid h-11 w-11 place-items-center rounded-2xl ${percentage===100?"bg-[#e8f8f1] text-state-approved":"bg-[#e8f2ff] text-[#1176d3]"}`}><Icon name={percentage===100?"check":"send"} className="h-5 w-5"/></span><div><strong className="text-sm">{complete} sur {items.length} publication{items.length>1?"s":""} terminée{items.length>1?"s":""}</strong><p className="mt-1 text-xs text-ink-faint">Téléchargez le média puis copiez le texte et les hashtags.</p></div></div>
+      <div className="flex items-center gap-3"><span className={`grid h-11 w-11 place-items-center rounded-2xl ${percentage===100?"bg-[#e8f8f1] text-state-approved-ink":"bg-[#e8f2ff] text-[#1176d3]"}`}><Icon name={percentage===100?"check":"send"} className="h-5 w-5"/></span><div><strong className="text-sm">{complete} sur {items.length} publication{items.length>1?"s":""} terminée{items.length>1?"s":""}</strong><p className="mt-1 text-xs text-ink-faint">Téléchargez le média puis copiez le texte et les hashtags.</p></div></div>
       <div className="w-full sm:w-56"><div className="mb-2 flex justify-between text-[11px] text-ink-faint"><span>Progression</span><strong className="text-ink">{percentage}%</strong></div><div className="progress-track"><span className={`progress-fill ${percentage===100?"!bg-state-approved":""}`} style={{transform:`scaleX(${percentage/100})`}}/></div></div>
     </section>
 
@@ -210,7 +210,7 @@ function PublishPanel({item,pending,locked,onPublished,onNetwork,onCollaboration
       <div className="mt-2 flex flex-wrap gap-2">
         {item.plannedNetworks.map((network)=>{
           const done=item.publishedNetworks.includes(network);
-          return <label key={network} className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors ${done?"border-state-approved/40 bg-[#e8f8f1] text-state-approved":"border-line bg-canvas text-ink-soft hover:border-[#8bb5ff]"} ${locked?"pointer-events-none opacity-50":""}`}>
+          return <label key={network} className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors ${done?"border-state-approved/40 bg-[#e8f8f1] text-state-approved-ink":"border-line bg-canvas text-ink-soft hover:border-[#8bb5ff]"} ${locked?"pointer-events-none opacity-50":""}`}>
             <input type="checkbox" className="sr-only" checked={done} disabled={pending||locked} onChange={(event)=>onNetwork(network,event.target.checked)}/>
             {done&&<Icon name="check" className="h-3 w-3"/>}
             {SOCIAL_NETWORK_LABELS[network]}
@@ -234,12 +234,12 @@ function PublicationCard({item,pending,onDownload,onCopy,onPublished,onNetwork,o
    */
   const locked=!item.approved&&!done;
   return <article className={`card lift-card overflow-hidden transition-colors ${done?"border-state-approved/30 bg-[#fbfffd]":locked?"border-state-progress/30":""}`}>
-    <header className="flex flex-wrap items-start justify-between gap-3 border-b p-5"><div><div className="flex items-center gap-2"><h3 className="font-semibold">{item.clientName}</h3><span className="text-xs font-medium text-ink-faint">{item.scheduledTime?.slice(0,5)??"Heure libre"}</span>{done&&<span className="badge gap-1 bg-[#e8f8f1] text-state-approved"><Icon name="check" className="h-3 w-3"/>Publié</span>}{item.reprogrammedFrom&&<span className="badge bg-[#fff1e6] text-[#b04a00]" title={`Prévu à l'origine le ${frenchDay(item.reprogrammedFrom)}`}>Changement de programme&nbsp;!</span>}</div><p className="mt-1 text-xs text-ink-faint">{item.formatLabel} · {item.networks.join(", ")}</p></div><span className={`badge ${item.approved?"bg-[#e8f8f1] text-state-approved":"bg-[#fff4e5] text-state-progress"}`}>{item.approvalLabel}</span></header>
+    <header className="flex flex-wrap items-start justify-between gap-3 border-b p-5"><div><div className="flex items-center gap-2"><h3 className="font-semibold">{item.clientName}</h3><span className="text-xs font-medium text-ink-faint">{item.scheduledTime?.slice(0,5)??"Heure libre"}</span>{done&&<span className="badge gap-1 bg-[#e8f8f1] text-state-approved-ink"><Icon name="check" className="h-3 w-3"/>Publié</span>}{item.reprogrammedFrom&&<span className="badge bg-[#fff1e6] text-[#b04a00]" title={`Prévu à l'origine le ${frenchDay(item.reprogrammedFrom)}`}>Changement de programme&nbsp;!</span>}</div><p className="mt-1 text-xs text-ink-faint">{item.formatLabel} · {item.networks.join(", ")}</p></div><span className={`badge ${item.approved?"bg-[#e8f8f1] text-state-approved-ink":"bg-[#fff4e5] text-state-progress-ink"}`}>{item.approvalLabel}</span></header>
     <div className="grid gap-5 p-5 sm:grid-cols-[168px_1fr]">
       <MediaPreview item={item}/>
       <div className="min-w-0"><p className="line-clamp-6 whitespace-pre-wrap text-sm leading-relaxed">{item.caption||"Texte vide"}</p>{item.hashtags.length>0&&<p className="mt-3 break-words text-xs leading-relaxed text-[#0b63ad]">{item.hashtags.join(" ")}</p>}</div>
     </div>
-    <div className="border-t bg-[#fbfcfe] p-4">{locked&&<p className="mb-3 rounded-xl bg-[#fff4e5] px-3 py-2 text-xs leading-relaxed text-[#8a5700]">En attente de validation client. Le média est téléchargeable pour préparer, mais la publication reste bloquée tant que le client n&apos;a pas validé.</p>}<div className="grid gap-2 sm:grid-cols-2"><button type="button" className={mediaDone?"btn-secondary border-state-approved/30 text-state-approved":"btn-secondary"} disabled={pending||(!item.mediaUrl&&item.mediaRequired)} onClick={onDownload}>{mediaDone?<Icon name="check" className="h-4 w-4"/>:<Icon name="download" className="h-4 w-4"/>}{mediaDone?"Média téléchargé":item.mediaRequired?(item.gallery.length>1?`Télécharger les ${item.gallery.length} images`:"Télécharger le média"):"Aucun média requis"}</button><button type="button" className={contentDone?"btn-secondary border-state-approved/30 text-state-approved":"btn-primary"} disabled={pending||locked} onClick={onCopy}>{contentDone?<Icon name="check" className="h-4 w-4"/>:<Icon name="copy" className="h-4 w-4"/>}{contentDone?"Texte copié":"Copier texte + hashtags"}</button></div>
+    <div className="border-t bg-[#fbfcfe] p-4">{locked&&<p className="mb-3 rounded-xl bg-[#fff4e5] px-3 py-2 text-xs leading-relaxed text-[#8a5700]">En attente de validation client. Le média est téléchargeable pour préparer, mais la publication reste bloquée tant que le client n&apos;a pas validé.</p>}<div className="grid gap-2 sm:grid-cols-2"><button type="button" className={mediaDone?"btn-secondary border-state-approved/30 text-state-approved-ink":"btn-secondary"} disabled={pending||(!item.mediaUrl&&item.mediaRequired)} onClick={onDownload}>{mediaDone?<Icon name="check" className="h-4 w-4"/>:<Icon name="download" className="h-4 w-4"/>}{mediaDone?"Média téléchargé":item.mediaRequired?(item.gallery.length>1?`Télécharger les ${item.gallery.length} images`:"Télécharger le média"):"Aucun média requis"}</button><button type="button" className={contentDone?"btn-secondary border-state-approved/30 text-state-approved-ink":"btn-primary"} disabled={pending||locked} onClick={onCopy}>{contentDone?<Icon name="check" className="h-4 w-4"/>:<Icon name="copy" className="h-4 w-4"/>}{contentDone?"Texte copié":"Copier texte + hashtags"}</button></div>
 
       <PublishPanel item={item} pending={pending} locked={locked} onPublished={onPublished} onNetwork={onNetwork} onCollaboration={onCollaboration}/>
       {item.reprogrammedFrom&&<p className="mt-3 text-[11px] text-[#b04a00]">Prévue à l&apos;origine le {frenchDay(item.reprogrammedFrom)} — reportée sans nouvel accord du client.</p>}
@@ -289,6 +289,6 @@ function ReprogramPanel({item}:{item:DailyPublication}) {
       <button type="submit" className="btn-primary" disabled={pending}>{pending?"Report…":"Reporter"}</button>
       <button type="button" className="btn-secondary" onClick={()=>setOpen(false)}>Annuler</button>
     </div>
-    {message&&<p className={`sm:col-span-3 text-xs ${message.ok?"text-state-approved":"text-state-changes"}`}>{message.text}</p>}
+    {message&&<p className={`sm:col-span-3 text-xs ${message.ok?"text-state-approved-ink":"text-state-changes-ink"}`}>{message.text}</p>}
   </form>;
 }

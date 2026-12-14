@@ -52,13 +52,13 @@ export function DeleteClient({
       <section className="card border-state-changes/30 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold text-state-changes">Supprimer ce client</h2>
+            <h2 className="text-sm font-semibold text-state-changes-ink">Supprimer ce client</h2>
             <p className="mt-1 text-xs leading-relaxed text-ink-soft">
               Définitif et sans corbeille. Pour retirer un client de la production
               en gardant son historique, archivez-le plutôt.
             </p>
           </div>
-          <button type="button" className="btn-secondary border-state-changes/40 text-state-changes" onClick={() => setOpen(true)}>
+          <button type="button" className="btn-secondary border-state-changes/40 text-state-changes-ink" onClick={() => setOpen(true)}>
             Supprimer…
           </button>
         </div>
@@ -73,7 +73,7 @@ export function DeleteClient({
           <Icon name="warning" className="h-5 w-5"/>
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="font-semibold text-state-changes">Supprimer {clientName} définitivement</h2>
+          <h2 className="font-semibold text-state-changes-ink">Supprimer {clientName} définitivement</h2>
 
           {emporte.length > 0 ? (
             <p className="mt-2 text-sm leading-relaxed text-ink-soft">
@@ -97,7 +97,7 @@ export function DeleteClient({
             autoComplete="off"
             onChange={(event) => { setConfirmation(event.target.value); setError(null); }}
           />
-          {error && <p className="mt-2 text-xs text-state-changes" role="alert">{error}</p>}
+          {error && <p className="mt-2 text-xs text-state-changes-ink" role="alert">{error}</p>}
 
           <div className="mt-4 flex flex-wrap gap-3">
             <button

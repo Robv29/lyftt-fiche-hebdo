@@ -131,7 +131,7 @@ export function NewClientStep({
                 {pending ? "Ajout en cours…" : "Ajouter ce client"}
               </button>
               {feedback && (
-                <span role="status" className={`text-xs ${feedback.ok ? "text-state-approved" : "text-state-changes"}`}>
+                <span role="status" className={`text-xs ${feedback.ok ? "text-state-approved-ink" : "text-state-changes-ink"}`}>
                   {feedback.message}
                 </span>
               )}

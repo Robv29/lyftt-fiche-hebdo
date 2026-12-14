@@ -37,7 +37,7 @@ export function TrackingReportReminders({ rows }: { rows: TrackingReportReminder
           <p className="eyebrow">Suivi mensuel</p>
           <h2 className="mt-1 font-semibold">Comptes rendus à remplir</h2>
         </div>
-        <span className={`badge ${late > 0 ? "bg-state-changes/10 text-state-changes" : "bg-[#e6f6f3] text-[#0f766e]"}`}>
+        <span className={`badge ${late > 0 ? "bg-state-changes/10 text-state-changes-ink" : "bg-[#e6f6f3] text-[#0f766e]"}`}>
           {late > 0 ? `${late} en retard` : rows.length}
         </span>
       </div>
@@ -49,7 +49,7 @@ export function TrackingReportReminders({ rows }: { rows: TrackingReportReminder
               <p className="mt-0.5 text-xs text-ink-faint">
                 {row.productLabel} · {row.monthLabel}
                 {" · "}
-                <span className={row.overdue ? "font-semibold text-state-changes" : ""}>
+                <span className={row.overdue ? "font-semibold text-state-changes-ink" : ""}>
                   {row.overdue ? "attendu le " : "à rendre le "}
                   {shortDay.format(new Date(`${row.dueOn}T12:00:00Z`))}
                 </span>

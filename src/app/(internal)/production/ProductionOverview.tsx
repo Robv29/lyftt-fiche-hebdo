@@ -137,10 +137,10 @@ export function ProductionOverview({ rows, weekLabel, weekOffset, maxWeekOffset,
                       {row.offWeek
                         ? <span className="badge bg-canvas text-ink-faint" title="Le rythme vendu ne prévoit aucune publication cette semaine.">Pas de publication</span>
                         : !row.hasSheet || !row.deposit || !row.sheetId || !row.visuals
-                        ? <span className="badge bg-state-changes/10 text-state-changes">Fiche à créer</span>
+                        ? <span className="badge bg-state-changes/10 text-state-changes-ink">Fiche à créer</span>
                         : (
                           <span className="flex flex-col items-end gap-1">
-                            {row.done && <span className="badge bg-state-approved/10 text-state-approved">Fait</span>}
+                            {row.done && <span className="badge bg-state-approved/10 text-state-approved-ink">Fait</span>}
                             {/* Fichiers manquants, bouton de validation, ou validation posée — selon l'état. */}
                             <VisualsValidation
                               sheetId={row.sheetId}
@@ -151,7 +151,7 @@ export function ProductionOverview({ rows, weekLabel, weekOffset, maxWeekOffset,
                               canValidate={canValidateVisuals}
                             />
                             {!row.done && (row.deposit.textsMissing === 0
-                              ? <span className="badge bg-state-approved/10 text-state-approved">Textes rédigés</span>
+                              ? <span className="badge bg-state-approved/10 text-state-approved-ink">Textes rédigés</span>
                               : <span className="badge bg-[#fff7e6] text-[#8a5700]">Textes : {row.deposit.textsMissing} à rédiger</span>)}
                           </span>
                         )}

@@ -58,13 +58,13 @@ export function VisualsValidation({
   if (state === "validated") {
     return (
       <span className="flex flex-col items-end gap-0.5">
-        <span className="badge bg-state-approved/10 text-state-approved">Visuels validés</span>
+        <span className="badge bg-state-approved/10 text-state-approved-ink">Visuels validés</span>
         <span className="text-[11px] text-ink-faint">
           {validatedAt ? formatShortDay(validatedAt) : ""}{validatedByName ? ` · ${validatedByName}` : ""}
           {canValidate && (
             <button
               type="button"
-              className="ml-2 text-state-changes hover:underline disabled:opacity-50"
+              className="ml-2 text-state-changes-ink hover:underline disabled:opacity-50"
               disabled={pending}
               onClick={() => {
                 if (window.confirm("Retirer la validation des visuels de cette fiche ?")) run(false);
@@ -74,7 +74,7 @@ export function VisualsValidation({
             </button>
           )}
         </span>
-        {error && <span className="text-[11px] text-state-changes" role="alert">{error}</span>}
+        {error && <span className="text-[11px] text-state-changes-ink" role="alert">{error}</span>}
       </span>
     );
   }
@@ -89,7 +89,7 @@ export function VisualsValidation({
       ) : (
         <span className="badge bg-[#e8f2ff] text-[#0b5e9f]">Visuels à valider</span>
       )}
-      {error && <span className="text-[11px] text-state-changes" role="alert">{error}</span>}
+      {error && <span className="text-[11px] text-state-changes-ink" role="alert">{error}</span>}
     </span>
   );
 }

@@ -116,8 +116,8 @@ export function SendPanel({
         <p
           className={`mt-2 rounded-md border px-3 py-2 text-xs ${
             feedback.ok
-              ? "border-state-approved/30 bg-state-approved/5 text-state-approved"
-              : "border-state-changes/30 bg-state-changes/5 text-state-changes"
+              ? "border-state-approved/30 bg-state-approved/5 text-state-approved-ink"
+              : "border-state-changes/30 bg-state-changes/5 text-state-changes-ink"
           }`}
         >
           {feedback.message}
@@ -166,11 +166,11 @@ export function SendPanel({
         )}
       </div>
 
-      {!canSend && <p className="mt-2 text-xs leading-relaxed text-state-progress">Le lien client sera disponible lorsque la préparation atteindra 100 %.</p>}
+      {!canSend && <p className="mt-2 text-xs leading-relaxed text-state-progress-ink">Le lien client sera disponible lorsque la préparation atteindra 100 %.</p>}
 
       {reviewUrl && (
         <div className="mt-3 rounded-md border border-state-approved/30 bg-state-approved/5 px-3 py-2">
-          <p className="text-xs font-medium text-state-approved">
+          <p className="text-xs font-medium text-state-approved-ink">
             Lien créé — copiez-le maintenant, il ne sera plus affiché.
           </p>
           <p className="mt-1 break-all font-mono text-xs">{reviewUrl}</p>
@@ -213,17 +213,17 @@ export function SendPanel({
         />
 
         {!reviewUrl && (
-          <p className="mt-2 text-xs text-state-progress">
+          <p className="mt-2 text-xs text-state-progress-ink">
             Générez d&apos;abord le lien : le message ne peut pas être envoyé sans.
           </p>
         )}
         {rendered.missing.length > 0 && (
-          <p className="mt-2 text-xs text-state-changes">
+          <p className="mt-2 text-xs text-state-changes-ink">
             Informations manquantes : {rendered.missing.join(", ")}.
           </p>
         )}
         {missingRequestLink && (
-          <p className="mt-2 text-xs text-state-progress">
+          <p className="mt-2 text-xs text-state-progress-ink">
             Le lien « autre demande » ne figure pas dans ce message : le client n&apos;aura pas
             par où passer pour un devis ou une date de shooting.
           </p>

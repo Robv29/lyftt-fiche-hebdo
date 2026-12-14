@@ -151,7 +151,7 @@ export function MeetingTopic({
         )}
       </div>
       {state.superseded && (
-        <p className="mt-1 text-xs leading-relaxed text-state-progress">
+        <p className="mt-1 text-xs leading-relaxed text-state-progress-ink">
           Dicté en réunion et non repris sur la fiche : « {state.superseded} ». C’est la fiche qui fait foi.
         </p>
       )}

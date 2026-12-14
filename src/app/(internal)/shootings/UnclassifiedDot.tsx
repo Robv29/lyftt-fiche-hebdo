@@ -14,7 +14,7 @@ export function UnclassifiedDot({ label = false }: { label?: boolean }) {
   const title = "Non classé : décision de facturation en attente";
   if (label) {
     return (
-      <span className="inline-flex items-center gap-1.5 text-state-changes" title={title}>
+      <span className="inline-flex items-center gap-1.5 text-state-changes-ink" title={title}>
         <span className="h-2 w-2 shrink-0 rounded-full bg-state-changes" aria-hidden="true" />
         <span className="text-xs font-semibold">Non classé</span>
       </span>

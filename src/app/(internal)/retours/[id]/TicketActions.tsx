@@ -102,7 +102,7 @@ export function TicketActions({ ticketId, ticketNumber, sheetId, clientId, item,
     const alertDays = serviceRequestAlertDays(ticketType);
 
     return <div className="space-y-5">
-      {feedback?.message && <p className={`rounded-xl border px-4 py-3 text-sm ${feedback.ok ? "border-state-approved/30 bg-state-approved/5 text-state-approved" : "border-state-changes/30 bg-state-changes/5 text-state-changes"}`}>{feedback.message}</p>}
+      {feedback?.message && <p className={`rounded-xl border px-4 py-3 text-sm ${feedback.ok ? "border-state-approved/30 bg-state-approved/5 text-state-approved-ink" : "border-state-changes/30 bg-state-changes/5 text-state-changes-ink"}`}>{feedback.message}</p>}
 
       <section className={`card p-5 ${overdue ? "border-2 border-state-changes bg-state-changes/5" : done ? "border-state-approved/40 bg-[#f6fdf9]" : ""}`}>
         <p className="eyebrow">{wish ? "Envie pour la semaine suivante" : "Demande hors publication"}</p>
@@ -153,7 +153,7 @@ export function TicketActions({ ticketId, ticketNumber, sheetId, clientId, item,
       </ol>
     </section>
 
-    {feedback?.message && <p role="status" className={`rounded-xl border px-4 py-3 text-sm ${feedback.ok ? "border-state-approved/30 bg-state-approved/5 text-state-approved" : "border-state-changes/30 bg-state-changes/5 text-state-changes"}`}>{feedback.message}</p>}
+    {feedback?.message && <p role="status" className={`rounded-xl border px-4 py-3 text-sm ${feedback.ok ? "border-state-approved/30 bg-state-approved/5 text-state-approved-ink" : "border-state-changes/30 bg-state-changes/5 text-state-changes-ink"}`}>{feedback.message}</p>}
 
     {!sent && <section className="card p-4 sm:p-5">
       <div className="flex items-start gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#edf4ff] text-sm font-bold text-[#0759e6]">2</span><div><h2 className="font-semibold">Appliquer la correction</h2><p className="mt-1 text-xs text-ink-faint">Modifiez directement les éléments concernés. La nouvelle version et le lien client seront créés ensemble.</p></div></div>
@@ -227,7 +227,7 @@ export function TicketActions({ ticketId, ticketNumber, sheetId, clientId, item,
             onClick={()=>fileRef.current?.click()}
             className={`mt-3 cursor-pointer rounded-xl border-2 border-dashed px-4 py-5 text-center transition-colors ${dragging ? "border-[#1468ff] bg-[#f0f6ff]" : deposited ? "border-state-approved/50 bg-state-approved/5" : "border-line bg-white hover:bg-canvas"}`}
           >
-            <Icon name={deposited ? "check" : "upload"} className={`mx-auto h-5 w-5 ${deposited ? "text-state-approved" : "text-ink-faint"}`}/>
+            <Icon name={deposited ? "check" : "upload"} className={`mx-auto h-5 w-5 ${deposited ? "text-state-approved-ink" : "text-ink-faint"}`}/>
             <p className="mt-2 text-xs font-semibold">{deposited ? "Nouveau fichier déposé" : item?.mediaUrl ? "Déposer un fichier corrigé" : "Déposer le fichier corrigé"}</p>
             <p className="mt-1 text-[11px] text-ink-faint">ou cliquez pour le choisir</p>
             <input
@@ -309,7 +309,7 @@ export function TicketActions({ ticketId, ticketNumber, sheetId, clientId, item,
     {sent && !approved && <section className="rounded-2xl border border-[#cfe0ff] bg-[#f4f8ff] p-5"><p className="eyebrow text-[#0759e6]">Étape 4</p><h2 className="mt-1 font-semibold">En attente du client</h2><p className="mt-2 text-sm text-ink-soft">Le client a reçu la nouvelle version. Dès qu’il clique sur « Valider », le ticket et la fiche se mettent à jour automatiquement.</p></section>}
     {approved && (staffValidation
       ? <section className="rounded-2xl border border-[#f5d9a8] bg-[#fff8ec] p-5 text-[#8a5700]"><Icon name="check" className="h-6 w-6"/><h2 className="mt-3 font-semibold">Correction validée par l’agence</h2><p className="mt-1 text-sm">Validée par {staffValidation.byName} le {new Intl.DateTimeFormat("fr-FR", { dateStyle:"long", timeStyle:"short", timeZone:"Europe/Paris" }).format(new Date(staffValidation.at))}, sans renvoi au client. L’historique en garde la trace.</p></section>
-      : <section className="rounded-2xl border border-state-approved/30 bg-state-approved/5 p-5 text-state-approved"><Icon name="check" className="h-6 w-6"/><h2 className="mt-3 font-semibold">Correction validée</h2><p className="mt-1 text-sm">Le client a validé la nouvelle fiche. Ce ticket peut être archivé.</p></section>)}
+      : <section className="rounded-2xl border border-state-approved/30 bg-state-approved/5 p-5 text-state-approved-ink"><Icon name="check" className="h-6 w-6"/><h2 className="mt-3 font-semibold">Correction validée</h2><p className="mt-1 text-sm">Le client a validé la nouvelle fiche. Ce ticket peut être archivé.</p></section>)}
 
     <details className="card p-4"><summary className="cursor-pointer text-sm font-semibold">Actions avancées et notes internes</summary><div className="mt-4 space-y-4 border-t pt-4">
       <div className="flex flex-col gap-2">{transitions.map((transition)=><button key={transition.to} type="button" className="btn-secondary justify-start" disabled={pending || transition.requiresReason} onClick={()=>{const data=new FormData();data.set("ticketId",ticketId);data.set("nextStatus",transition.to);run(()=>transitionTicket(data))}}>{transition.label}{transition.requiresReason && " — depuis la vue avancée"}</button>)}</div>

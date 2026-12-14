@@ -64,7 +64,7 @@ export function MeetingDialog({
         >
           <header className={`flex shrink-0 items-start justify-between gap-3 border-b border-line px-5 py-4 ${escalated ? "bg-state-changes/5" : ""}`}>
             <div className="min-w-0">
-              <p className={`eyebrow flex items-center gap-1.5 ${escalated ? "text-state-changes" : ""}`}>
+              <p className={`eyebrow flex items-center gap-1.5 ${escalated ? "text-state-changes-ink" : ""}`}>
                 <Icon name={escalated ? "warning" : "bell"} className="h-3.5 w-3.5"/>
                 Semaine {view.isoWeek} · lundi {MEETING_HOUR} h
               </p>

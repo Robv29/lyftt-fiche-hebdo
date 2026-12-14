@@ -407,7 +407,7 @@ export default async function DashboardPage() {
             <h2 className="mt-1 font-semibold">Fiches en attente de validation client</h2>
           </div>
           <div className="flex items-center gap-2">
-            {overdueSheets > 0 && <span className="badge bg-state-changes/10 text-state-changes">{overdueSheets} en retard cette semaine</span>}
+            {overdueSheets > 0 && <span className="badge bg-state-changes/10 text-state-changes-ink">{overdueSheets} en retard cette semaine</span>}
             <span className="badge bg-[#e8f2ff] text-[#0b5e9f]">{awaitingClient.length}</span>
             <Link href="/fiches" className="text-xs font-semibold text-[#0b63ad] hover:text-[#07487f]">Tout voir →</Link>
           </div>
@@ -431,7 +431,7 @@ export default async function DashboardPage() {
                 <Link href={`/fiches/${sheet.id}`} className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-3">
                     <strong className="truncate text-sm">{client?.name ?? "Client"}</strong>
-                    <span className={`shrink-0 text-[11px] font-semibold ${urgent ? "text-state-changes" : "text-ink-faint"}`}>{deadline?.label ?? `S${sheet.iso_week}`}</span>
+                    <span className={`shrink-0 text-[11px] font-semibold ${urgent ? "text-state-changes-ink" : "text-ink-faint"}`}>{deadline?.label ?? `S${sheet.iso_week}`}</span>
                   </div>
                   <p className="mt-0.5 truncate text-xs text-ink-faint">
                     Semaine {sheet.iso_week} · {sheetStatusLabel(sheet.status)}
@@ -447,7 +447,7 @@ export default async function DashboardPage() {
                 </Link>
                 <Link
                   href={`/fiches/${sheet.id}?relance=1`}
-                  className={`shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold ${urgent ? "bg-state-changes/10 text-state-changes hover:bg-state-changes/20" : "bg-[#e8f2ff] text-[#0b5e9f] hover:bg-[#d8e9ff]"}`}
+                  className={`shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold ${urgent ? "bg-state-changes/10 text-state-changes-ink hover:bg-state-changes/20" : "bg-[#e8f2ff] text-[#0b5e9f] hover:bg-[#d8e9ff]"}`}
                 >
                   Relancer
                 </Link>
@@ -485,7 +485,7 @@ export default async function DashboardPage() {
                     qu'on lise chaque étiquette.
                   */}
                   {ticket.priority !== "normal" && (
-                    <span className={`badge bg-state-changes/10 text-state-changes ${
+                    <span className={`badge bg-state-changes/10 text-state-changes-ink ${
                       ticket.priority === "high" || ticket.priority === "urgent" ? "alert-pulse" : ""
                     }`}>
                       {ticketPriorityLabel(ticket.priority)}

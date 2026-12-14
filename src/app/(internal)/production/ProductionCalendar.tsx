@@ -53,8 +53,8 @@ import { rescheduleProductionRequest } from "./actions";
 
 const STATE_TONES: Record<CalendarState, string> = {
   // Les tons exacts des cartes de la file : « demain » ne doit pas être le même rouge que « en retard ».
-  en_retard: "bg-state-changes/10 text-state-changes",
-  demain: "bg-state-progress/10 text-state-progress",
+  en_retard: "bg-state-changes/10 text-state-changes-ink",
+  demain: "bg-state-progress/10 text-state-progress-ink",
   a_faire: "bg-canvas text-ink-soft",
   livree: "bg-[#fff4e5] text-[#8a5700]",
 };
@@ -168,7 +168,7 @@ function TaskMove({ task, onMoved }: { task: CalendarTask; onMoved: (date: strin
       <button type="button" className="text-xs text-ink-faint hover:underline" onClick={() => setEditing(false)}>
         Annuler
       </button>
-      {error && <span className="w-full text-xs text-state-changes" role="alert">{error}</span>}
+      {error && <span className="w-full text-xs text-state-changes-ink" role="alert">{error}</span>}
     </form>
   );
 }
@@ -370,7 +370,7 @@ export function ProductionCalendar({ tasks, today }: { tasks: CalendarTask[]; to
       </div>
 
       {moved && (
-        <p role="status" className="rounded-xl border border-state-approved/30 bg-state-approved/5 px-4 py-3 text-sm text-state-approved">
+        <p role="status" className="rounded-xl border border-state-approved/30 bg-state-approved/5 px-4 py-3 text-sm text-state-approved-ink">
           {moved}
         </p>
       )}
@@ -385,7 +385,7 @@ export function ProductionCalendar({ tasks, today }: { tasks: CalendarTask[]; to
               onClick={() => setScope(item.key)}
               className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
                 scope === item.key ? "bg-[#1176d3] text-white"
-                : item.alert ? "bg-state-changes/10 text-state-changes ring-1 ring-state-changes/20 hover:bg-state-changes/15"
+                : item.alert ? "bg-state-changes/10 text-state-changes-ink ring-1 ring-state-changes/20 hover:bg-state-changes/15"
                 : "bg-white text-ink-soft ring-1 ring-line hover:bg-canvas"
               }`}
             >

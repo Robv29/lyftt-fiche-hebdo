@@ -247,12 +247,12 @@ export function SheetContentEditor({ sheetId, clientId, clientName, initialItems
       });
     }} className="space-y-4">
       <div className="card sticky top-3 z-10 p-4 shadow-[0_8px_30px_rgba(31,41,55,.08)]">
-        <div className="flex items-center justify-between gap-3"><div><p className="eyebrow">Préparation</p><h2 className="mt-1 text-sm font-semibold">Contenus de la fiche</h2></div><strong className={progress === 100 ? "text-state-approved" : "text-[#0759e6]"}>{progress}%</strong></div>
+        <div className="flex items-center justify-between gap-3"><div><p className="eyebrow">Préparation</p><h2 className="mt-1 text-sm font-semibold">Contenus de la fiche</h2></div><strong className={progress === 100 ? "text-state-approved-ink" : "text-[#0759e6]"}>{progress}%</strong></div>
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#e8edf4]" role="progressbar" aria-label={`Fiche complétée à ${progress}%`} aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}><span className={`block h-full origin-left rounded-full transition-transform duration-300 ${progress === 100 ? "bg-state-approved" : "bg-[#1468ff]"}`} style={{ transform: `scaleX(${progress / 100})` }}/></div>
         {progress < 100 && <p className="mt-2 text-xs text-ink-faint">Complétez le texte et le média de chaque publication pour atteindre 100 %.</p>}
       </div>
 
-      {feedback && <p className={`rounded-xl border px-4 py-3 text-sm ${feedback.ok ? "border-state-approved/30 bg-state-approved/5 text-state-approved" : "border-state-changes/30 bg-state-changes/5 text-state-changes"}`}>{feedback.message}</p>}
+      {feedback && <p className={`rounded-xl border px-4 py-3 text-sm ${feedback.ok ? "border-state-approved/30 bg-state-approved/5 text-state-approved-ink" : "border-state-changes/30 bg-state-changes/5 text-state-changes-ink"}`}>{feedback.message}</p>}
 
       {groups.map(({ bucket, entries }) => (
         <section key={bucket.key} className="space-y-4">
@@ -288,7 +288,7 @@ export function SheetContentEditor({ sheetId, clientId, clientName, initialItems
         return (
           <article key={item.id} className="card space-y-4 border-l-4 p-4 sm:p-5" style={{ borderLeftColor: bucket.accent }}>
             <div className="flex items-center gap-3">
-              <span className={`grid h-9 w-9 place-items-center rounded-xl text-xs font-bold ${itemReady ? "bg-state-approved/10 text-state-approved" : ""}`} style={!itemReady ? { background: bucket.bg, color: bucket.text } : undefined}>{itemReady ? <Icon name="check" className="h-4 w-4"/> : index + 1}</span>
+              <span className={`grid h-9 w-9 place-items-center rounded-xl text-xs font-bold ${itemReady ? "bg-state-approved/10 text-state-approved-ink" : ""}`} style={!itemReady ? { background: bucket.bg, color: bucket.text } : undefined}>{itemReady ? <Icon name="check" className="h-4 w-4"/> : index + 1}</span>
               <div className="min-w-0 flex-1"><h3 className="text-sm font-semibold">Publication {index + 1} · {MEDIA_FORMAT_LABELS[item.format]}</h3><p className="text-xs text-ink-faint">{itemReady ? "Prête" : "À compléter"}</p></div>
               <button
                 type="button"
@@ -305,7 +305,7 @@ export function SheetContentEditor({ sheetId, clientId, clientName, initialItems
               {active.length > 1 && (
                 <button
                   type="button"
-                  className="shrink-0 text-xs text-state-changes hover:underline"
+                  className="shrink-0 text-xs text-state-changes-ink hover:underline"
                   onClick={() => update(item.id, { removed: true })}
                 >
                   Retirer
@@ -403,7 +403,7 @@ export function SheetContentEditor({ sheetId, clientId, clientName, initialItems
                         disabled={["envoi", "enregistrement"].includes(item.mediaStatus)}
                         onChange={(event) => handleFiles(item.id, Array.from(event.target.files ?? []), item.format)}
                       />
-                      <Icon name={mediaReady ? "check" : "upload"} className={`h-5 w-5 ${mediaReady ? "text-state-approved" : "text-[#0759e6]"}`}/>
+                      <Icon name={mediaReady ? "check" : "upload"} className={`h-5 w-5 ${mediaReady ? "text-state-approved-ink" : "text-[#0759e6]"}`}/>
                       <strong className="mt-2 max-w-full truncate text-xs">
                         {item.mediaStatus === "envoi" && item.mediaPercent !== null ? `Envoi ${item.mediaPercent} %`
                           : item.mediaStatus === "enregistrement" ? "Finalisation…"
@@ -426,7 +426,7 @@ export function SheetContentEditor({ sheetId, clientId, clientName, initialItems
                     {hasMedia(item) && (
                       <button
                         type="button"
-                        className="text-xs text-state-changes hover:underline"
+                        className="text-xs text-state-changes-ink hover:underline"
                         onClick={() => update(item.id, { ...EMPTY_UPLOAD, mediaCleared: true, mediaUrl: null, mediaFileName: null, gallery: [] })}
                       >
                         Retirer le média

@@ -46,7 +46,7 @@ export interface MonthDossier {
 const STATUS_BADGE: Record<InvoiceStatus, string> = {
   a_faire: "bg-[#fff4e5] text-[#8a5700]",
   faite: "bg-[#e8f2ff] text-[#0b5e9f]",
-  prelevement_programme: "bg-[#e8f8f1] text-state-approved",
+  prelevement_programme: "bg-[#e8f8f1] text-state-approved-ink",
 };
 
 export function InvoiceRun({ dossiers }: { dossiers: MonthDossier[] }) {
@@ -79,7 +79,7 @@ export function InvoiceRun({ dossiers }: { dossiers: MonthDossier[] }) {
   return (
     <div className="space-y-5">
       {feedback?.message && (
-        <p className={`rounded-md border px-4 py-3 text-sm ${feedback.ok ? "border-state-approved/30 bg-state-approved/5 text-state-approved" : "border-state-changes/30 bg-state-changes/5 text-state-changes"}`}>
+        <p className={`rounded-md border px-4 py-3 text-sm ${feedback.ok ? "border-state-approved/30 bg-state-approved/5 text-state-approved-ink" : "border-state-changes/30 bg-state-changes/5 text-state-changes-ink"}`}>
           {feedback.message}
         </p>
       )}
@@ -182,7 +182,7 @@ export function InvoiceRun({ dossiers }: { dossiers: MonthDossier[] }) {
                         {next && (
                           <button
                             type="button"
-                            className={`text-xs font-semibold hover:underline ${next === "prelevement_programme" ? "text-state-approved" : "text-[#0b5e9f]"}`}
+                            className={`text-xs font-semibold hover:underline ${next === "prelevement_programme" ? "text-state-approved-ink" : "text-[#0b5e9f]"}`}
                             disabled={pending}
                             onClick={() => run(() => setInvoiceStatus(client.clientId, dossier.month, next))}
                           >
@@ -197,7 +197,7 @@ export function InvoiceRun({ dossiers }: { dossiers: MonthDossier[] }) {
                         {client.status === "a_faire" && (
                           <button
                             type="button"
-                            className="text-xs text-state-changes hover:underline"
+                            className="text-xs text-state-changes-ink hover:underline"
                             disabled={pending}
                             onClick={() => {
                               const confirmed = window.confirm(

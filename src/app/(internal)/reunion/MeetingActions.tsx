@@ -105,7 +105,7 @@ function ActionLine({
   return (
     <li className="flex flex-wrap items-start gap-3 px-5 py-3">
       {readOnly ? (
-        <span className={`badge shrink-0 ${done ? "bg-state-approved/10 text-state-approved" : "bg-canvas text-ink-soft"}`}>
+        <span className={`badge shrink-0 ${done ? "bg-state-approved/10 text-state-approved-ink" : "bg-canvas text-ink-soft"}`}>
           {MEETING_ACTION_STATUS_LABELS[done ? "faite" : "a_faire"]}
         </span>
       ) : (
@@ -142,19 +142,19 @@ function ActionLine({
           {action.clientName && <>{action.clientName} · </>}
           {action.ownerName ?? "responsable à désigner"}
           {action.dueOn && (
-            <span className={overdue ? "text-state-changes" : undefined}>
+            <span className={overdue ? "text-state-changes-ink" : undefined}>
               {" "}· pour le {dueLabel.format(new Date(`${action.dueOn}T12:00:00Z`))}
               {overdue && " — en retard"}
             </span>
           )}
         </p>
-        {error && <p className="mt-1 text-xs text-state-changes" role="alert">{error}</p>}
+        {error && <p className="mt-1 text-xs text-state-changes-ink" role="alert">{error}</p>}
       </div>
 
       {deletable && (
         <button
           type="button"
-          className="shrink-0 text-xs text-ink-faint hover:text-state-changes hover:underline"
+          className="shrink-0 text-xs text-ink-faint hover:text-state-changes-ink hover:underline"
           disabled={pending}
           onClick={() => {
             startTransition(async () => {

@@ -70,7 +70,7 @@ export function ShootingDateEditor({ lineId, date, canEdit }: { lineId: string; 
       <button type="button" className="text-xs text-ink-faint hover:underline" onClick={() => setEditing(false)}>
         Annuler
       </button>
-      {error && <span className="w-full text-xs text-state-changes" role="alert">{error}</span>}
+      {error && <span className="w-full text-xs text-state-changes-ink" role="alert">{error}</span>}
     </form>
   );
 }

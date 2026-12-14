@@ -32,7 +32,7 @@ export default async function LoginPage({
       <p className="mt-2 text-sm leading-relaxed text-ink-soft">Connectez-vous pour retrouver la production et les validations de la semaine.</p>
 
       {erreur && (
-        <p role="alert" className="mt-5 rounded-xl border border-state-changes/30 bg-state-changes/5 px-4 py-3 text-sm text-state-changes">
+        <p role="alert" className="mt-5 rounded-xl border border-state-changes/30 bg-state-changes/5 px-4 py-3 text-sm text-state-changes-ink">
           {/*
             Un lien d'invitation ne sert qu'une fois : dire « identifiants
             incorrects » enverrait la personne chercher une faute de frappe

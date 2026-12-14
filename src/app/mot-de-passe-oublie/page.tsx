@@ -119,7 +119,7 @@ export default async function ForgottenPasswordPage({
             {erreur && (
               <p
                 role="alert"
-                className="mt-5 rounded-xl border border-state-changes/30 bg-state-changes/5 px-4 py-3 text-sm text-state-changes"
+                className="mt-5 rounded-xl border border-state-changes/30 bg-state-changes/5 px-4 py-3 text-sm text-state-changes-ink"
               >
                 Cette adresse n’a pas la forme d’une adresse e-mail.
               </p>

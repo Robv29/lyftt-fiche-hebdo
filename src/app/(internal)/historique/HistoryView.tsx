@@ -199,7 +199,7 @@ export function HistoryView({ weeks, clientName }: { weeks: WeekHistory[]; clien
                     ))}
                     {retours > 0 && <span className="badge bg-canvas text-ink-soft">{retours} retour{retours > 1 ? "s" : ""}</span>}
                     {delay !== null
-                      ? <span className="badge bg-[#e8f8f1] text-state-approved">Validée en {delay} h</span>
+                      ? <span className="badge bg-[#e8f8f1] text-state-approved-ink">Validée en {delay} h</span>
                       : <span className="badge bg-canvas text-ink-faint">Pas de validation</span>}
                     <Link href={`/fiches/${week.sheetId}`} className="no-print text-xs font-semibold text-[#0b63ad] hover:text-[#07487f]">
                       Ouvrir →

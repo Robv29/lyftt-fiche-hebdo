@@ -385,7 +385,7 @@ export function NewAction({
           )}
         </div>
       </div>
-      {error && <p className="text-xs text-state-changes" role="alert">{error}</p>}
+      {error && <p className="text-xs text-state-changes-ink" role="alert">{error}</p>}
       <div className="flex gap-2">
         <button type="submit" className="btn-primary px-3 py-1.5 text-xs" disabled={pending}>
           {pending ? "Enregistrement…" : "Enregistrer l’action"}

@@ -254,7 +254,7 @@ export function BudgetEditor({
   return (
     <div className="space-y-6">
       {feedback?.message && (
-        <p className={`rounded-md border px-4 py-3 text-sm ${feedback.ok ? "border-state-approved/30 bg-state-approved/5 text-state-approved" : "border-state-changes/30 bg-state-changes/5 text-state-changes"}`}>
+        <p className={`rounded-md border px-4 py-3 text-sm ${feedback.ok ? "border-state-approved/30 bg-state-approved/5 text-state-approved-ink" : "border-state-changes/30 bg-state-changes/5 text-state-changes-ink"}`}>
           {feedback.message}
         </p>
       )}
@@ -272,7 +272,7 @@ export function BudgetEditor({
               <Icon name="warning" className="h-5 w-5"/>
             </span>
             <div className="min-w-0 flex-1">
-              <strong className="text-base text-state-changes">
+              <strong className="text-base text-state-changes-ink">
                 {!contractStartDate && !contractEndDate
                   ? "Dates de gestion manquantes"
                   : !contractStartDate ? "Date de début de gestion manquante" : "Date de fin de gestion manquante"}
@@ -775,7 +775,7 @@ export function BudgetEditor({
                       {!automatic && (
                         <button
                           type="button"
-                          className="text-xs text-state-changes hover:underline"
+                          className="text-xs text-state-changes-ink hover:underline"
                           disabled={pending}
                           onClick={() => run(() => removeBudgetLine(line.id, clientId))}
                         >
@@ -877,7 +877,7 @@ function TrackingPanel({
               {/* Arrêter, et non supprimer : les mois déjà servis restent dus. */}
               <button
                 type="button"
-                className="text-xs text-state-changes hover:underline"
+                className="text-xs text-state-changes-ink hover:underline"
                 disabled={pending}
                 onClick={() => onEnd(service.id)}
               >
@@ -925,7 +925,7 @@ function RibPanel({
           <Icon name={missing ? "warning" : "check"} className="h-5 w-5"/>
         </span>
         <div className="min-w-0 flex-1">
-          <strong className={`text-base ${missing ? "text-state-changes" : "text-state-approved"}`}>
+          <strong className={`text-base ${missing ? "text-state-changes-ink" : "text-state-approved-ink"}`}>
             {missing ? "RIB manquant" : "RIB déposé"}
           </strong>
           <p className="mt-1 text-sm leading-relaxed text-ink-soft">
@@ -976,7 +976,7 @@ function RibPanel({
               )}
               <button
                 type="button"
-                className="text-state-changes hover:underline"
+                className="text-state-changes-ink hover:underline"
                 disabled={pending}
                 onClick={() => {
                   if (window.confirm("Retirer le RIB de ce client ?")) onRemove();
@@ -1126,8 +1126,8 @@ function ShootingPanel({
           <strong>{tally.extra} · {formatEuros(tally.extraCents)}</strong>
         </span>
         <span className="flex items-center justify-between gap-2">
-          <span className={tally.pending > 0 ? "font-semibold text-state-changes" : "text-ink-faint"}>À catégoriser</span>
-          <strong className={tally.pending > 0 ? "text-state-changes" : ""}>{tally.pending}</strong>
+          <span className={tally.pending > 0 ? "font-semibold text-state-changes-ink" : "text-ink-faint"}>À catégoriser</span>
+          <strong className={tally.pending > 0 ? "text-state-changes-ink" : ""}>{tally.pending}</strong>
         </span>
       </p>
 
@@ -1146,7 +1146,7 @@ function ShootingPanel({
               <Icon name="warning" className="h-4 w-4"/>
             </span>
             <div className="min-w-0">
-              <strong className="text-sm text-state-changes">
+              <strong className="text-sm text-state-changes-ink">
                 {pendingLines.length} shooting{pendingLines.length > 1 ? "s" : ""} à catégoriser
               </strong>
               <p className="mt-1 text-xs leading-relaxed text-ink-soft">
@@ -1288,7 +1288,7 @@ function InvoiceBoard({
                     <strong className="text-sm">{formatEuros(month.totalCents)}</strong>
                     <span className={`badge ${
                       month.status === "prelevement_programme"
-                        ? "bg-[#e8f8f1] text-state-approved"
+                        ? "bg-[#e8f8f1] text-state-approved-ink"
                         : month.status === "faite"
                           ? "bg-[#e8f2ff] text-[#0b5e9f]"
                           : "bg-[#fff4e5] text-[#8a5700]"
@@ -1322,7 +1322,7 @@ function InvoiceBoard({
                       {next === "faite" ? "Facture faite" : "Prélèvement programmé"}
                     </button>
                   ) : (
-                    <p className="text-xs font-semibold text-state-approved">
+                    <p className="text-xs font-semibold text-state-approved-ink">
                       Facture établie et prélèvement programmé.
                     </p>
                   )}
@@ -1347,7 +1347,7 @@ function InvoiceBoard({
                   {month.status === "a_faire" && (
                     <button
                       type="button"
-                      className="ml-auto text-xs text-state-changes hover:underline"
+                      className="ml-auto text-xs text-state-changes-ink hover:underline"
                       disabled={pending}
                       onClick={() => {
                         const confirmed = window.confirm(
@@ -1407,7 +1407,7 @@ function SummaryPanel({
           <Figure
             label="Restant à utiliser"
             value={formatEuros(summary.remainingCents)}
-            tone={overspent ? "text-state-changes" : "text-state-approved"}
+            tone={overspent ? "text-state-changes-ink" : "text-state-approved-ink"}
           />
           <Figure
             label="À tenir par mois"
@@ -1456,7 +1456,7 @@ function SummaryPanel({
                 : "border-state-changes/40 bg-state-changes/5"
           }`}
         >
-          <strong className={`text-sm ${alert.level === "info" ? "text-state-approved" : alert.level === "reliquat" ? "text-[#8a5700]" : "text-state-changes"}`}>
+          <strong className={`text-sm ${alert.level === "info" ? "text-state-approved-ink" : alert.level === "reliquat" ? "text-[#8a5700]" : "text-state-changes-ink"}`}>
             {alert.title}
           </strong>
           <p className="mt-1 text-xs leading-relaxed text-ink-soft">{alert.detail}</p>

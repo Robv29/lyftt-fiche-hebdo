@@ -98,7 +98,7 @@ export function ShootingPlanFields({
             className={everyMonthsError ? "field border-state-changes ring-2 ring-state-changes/20" : "field"}
             aria-invalid={Boolean(everyMonthsError) || undefined}
           />
-          {everyMonthsError && <p className="mt-1 text-xs text-state-changes" role="alert">{everyMonthsError}</p>}
+          {everyMonthsError && <p className="mt-1 text-xs text-state-changes-ink" role="alert">{everyMonthsError}</p>}
         </div>
       </div>
 
@@ -112,7 +112,7 @@ export function ShootingPlanFields({
           onChange={(firstOn, dates) => setCalendar({ everyMonths: plan.everyMonths, firstOn, dates })}
         />
       )}
-      {!plan && datesError && <p className="mt-2 text-xs text-state-changes" role="alert">{datesError}</p>}
+      {!plan && datesError && <p className="mt-2 text-xs text-state-changes-ink" role="alert">{datesError}</p>}
     </div>
   );
 }
@@ -204,7 +204,7 @@ function ShootingDatesPlanner({
                     {formatDay(date)}{isWeekend(date) ? " · week-end" : ""}
                   </span>
                 )}
-                <button type="button" className="text-xs text-state-changes hover:underline" onClick={() => remove(index)}>
+                <button type="button" className="text-xs text-state-changes-ink hover:underline" onClick={() => remove(index)}>
                   Retirer
                 </button>
               </li>
@@ -223,7 +223,7 @@ function ShootingDatesPlanner({
         </>
       )}
 
-      {error && <p className="mt-2 text-xs text-state-changes" role="alert">{error}</p>}
+      {error && <p className="mt-2 text-xs text-state-changes-ink" role="alert">{error}</p>}
     </div>
   );
 }

@@ -181,7 +181,7 @@ function TeamLine({
             }}
           />
           {pending && <p className="mt-1 text-xs text-ink-faint" role="status">Enregistrement…</p>}
-          {error && <p className="mt-1 text-xs text-state-changes" role="alert">{error}</p>}
+          {error && <p className="mt-1 text-xs text-state-changes-ink" role="alert">{error}</p>}
         </>
       )}
     </li>
