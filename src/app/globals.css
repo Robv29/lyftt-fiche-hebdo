@@ -121,6 +121,31 @@
 .brand-logo-image--ink { filter:brightness(0) saturate(100%) invert(21%) sepia(27%) saturate(1834%) hue-rotate(171deg) brightness(88%) contrast(91%); }
 .sidebar-head p { margin-top:7px; color:rgba(255,255,255,.62); font-size:10px; font-weight:650; letter-spacing:.12em; text-transform:uppercase; }
 .side-nav { position:relative; z-index:1; display:flex; flex-direction:column; gap:5px; padding-top:18px; }
+/*
+ * Les sections de la navigation.
+ *
+ * Le titre est un bouton, parce que l'état est contrôlé côté React — la
+ * section de l'écran courant s'ouvre d'elle-même, et le reste se retient d'une
+ * visite à l'autre. Il reprend la grille de `.nav-item` pour que la pastille
+ * remontée se range au même endroit que celle d'une entrée : les deux
+ * comptent sur `margin-left:auto` sur une ligne flex.
+ */
+.nav-section { display:flex; flex-direction:column; }
+.nav-section + .nav-section { margin-top:9px; }
+.nav-section-title { display:flex; align-items:center; gap:8px; width:100%; min-height:30px; padding:0 12px; border-radius:11px; color:rgba(255,255,255,.80); font-size:11px; font-weight:700; letter-spacing:.10em; text-transform:uppercase; text-align:left; transition:color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out); }
+.nav-section-title:hover { color:#fff; background:rgba(255,255,255,.08); }
+.nav-section-title>span:first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+/* La flèche dit l'état en plus de la couleur : vers le bas, c'est ouvert. */
+.nav-section-arrow { width:13px; height:13px; margin-left:auto; opacity:.7; transition:transform var(--motion-fast) var(--ease-out); }
+.nav-section-title.open .nav-section-arrow { transform:rotate(90deg); }
+/* Pastille remontée puis flèche : une seule marge automatique sur la ligne. */
+.nav-section-title .nav-dot ~ .nav-section-arrow,
+.nav-section-title b ~ .nav-section-arrow { margin-left:6px; }
+.nav-section-title b { margin-left:auto; }
+.nav-section-title .nav-dot + b { margin-left:6px; }
+.nav-section-items { display:flex; flex-direction:column; gap:5px; padding-top:3px; }
+.nav-section-items[hidden] { display:none; }
+
 .nav-item { display:flex; align-items:center; gap:12px; min-height:45px; padding:0 12px; border-radius:13px; color:rgba(255,255,255,.76); font-size:13px; font-weight:590; transition:color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-ui) var(--ease-out), transform var(--motion-fast) var(--ease-out); }
 .nav-item:hover { color:#fff; background:rgba(255,255,255,.10); }
 .nav-item.active { color:#fff; background:rgba(52, 151, 255, .78); box-shadow:inset 0 1px 0 rgba(255,255,255,.18), 0 8px 20px rgba(4,54,99,.18); }
@@ -304,6 +329,37 @@
 .insights-funnel-row>div:last-child { height:8px; overflow:hidden; border-radius:99px; background:#edf2f6; }
 .insights-funnel-row>div:last-child span { display:block; width:100%; height:100%; transform-origin:left; border-radius:inherit; }
 .insights-ticket-body { min-height:0; display:grid; grid-template-columns:112px minmax(0,1fr); align-items:center; gap:14px; padding:0 18px 18px; }
+/*
+ * Les barres de la réunion du lundi.
+ *
+ * Même vocabulaire que les jauges d'Indicateurs — `transform: scaleX()` sur un
+ * enfant, piste en fond — et pour une raison précise : on hérite gratuitement
+ * de tout ce qui est déjà réglé ailleurs dans ce fichier, à commencer par le
+ * respect de `prefers-reduced-motion` (les sélecteurs sont ajoutés aux deux
+ * listes plus bas) et le contraste renforcé. Aucune bibliothèque de graphiques
+ * n'est installée dans ce dépôt, et il n'en faut pas pour trois barres.
+ *
+ * La couleur n'est pas ici : elle vient de l'échelle unique
+ * (`src/lib/domain/meeting-signal.ts`), posée en classe Tailwind sur l'enfant.
+ * Une teinte écrite ici serait une cinquième échelle.
+ */
+.meeting-bar { height:10px; overflow:hidden; border-radius:99px; }
+.meeting-bar>i { display:block; width:100%; height:100%; transform-origin:left; border-radius:inherit; transition:transform 320ms var(--ease-out); }
+/* La barre de tête : plus haute, lisible d'une salle de réunion. */
+.meeting-bar.lead { height:15px; }
+/* La barre de rappel — la semaine d'avant — s'efface derrière celle du jour. */
+.meeting-bar.faint { height:6px; }
+.meeting-bar.faint>i { opacity:.55; }
+/* Une barre à plusieurs parts : chaque part porte sa largeur, pas une échelle. */
+.meeting-split { display:flex; height:15px; overflow:hidden; border-radius:99px; background:#e8edf4; }
+.meeting-split>i { display:block; height:100%; transition:width 320ms var(--ease-out); }
+/* Une ligne « libellé · barre · chiffre », qui tient sur un téléphone. */
+.meeting-pair { display:grid; grid-template-columns:minmax(84px,150px) minmax(0,1fr) auto; align-items:center; gap:10px; }
+@media (max-width: 560px) {
+  .meeting-pair { grid-template-columns:minmax(0,1fr) auto; }
+  .meeting-pair>:nth-child(2) { grid-column:1 / -1; order:3; }
+}
+
 .insights-donut { width:108px; height:108px; display:grid; place-items:center; padding:13px; border-radius:50%; box-shadow:0 12px 26px rgba(41,101,145,.12); }
 .insights-donut>span { width:100%; height:100%; display:grid; place-content:center; border-radius:50%; text-align:center; background:#fff; box-shadow:inset 0 0 0 1px #e8eef4; }
 .insights-donut strong { display:block; color:#203b53; font-size:23px; letter-spacing:-.04em; }
@@ -477,6 +533,17 @@
   .mobile-nav a.active { color:var(--primary-deep); background:var(--primary-soft); }
   .mobile-nav svg { width:20px; height:20px; }
   .mobile-nav b { position:absolute; top:1px; right:15%; }
+  /*
+   * Les sections dans la barre mobile : des pastilles, enfants directs comme
+   * les liens. Toute imbrication aurait cassé `.mobile-nav a`, l'accrochage du
+   * défilement et le placement du compteur.
+   */
+  .mobile-nav .mobile-group { position:relative; flex:0 0 auto; height:54px; display:flex; align-items:center; gap:5px; padding-inline:11px; border-radius:16px; background:#f0f4f9; color:#51607a; font-size:10px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; scroll-snap-align:center; }
+  .mobile-nav .mobile-group.open { background:transparent; color:#51607a; }
+  .mobile-nav .mobile-group>span:first-child { max-width:84px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  /* Dans une pastille de section, la pastille d'alerte ne se pousse pas à droite. */
+  .mobile-nav .mobile-group .nav-dot { margin-left:0; }
+  .mobile-nav .mobile-group b { position:static; min-width:18px; height:18px; }
   .insights-page { gap:15px; }
   .insights-header { align-items:stretch; flex-direction:column; gap:14px; }
   .insights-period { align-self:flex-start; }
@@ -608,7 +675,8 @@
  * Une seule image-clé de départ : l'animation rejoint la valeur posée en
  * ligne, donc le chiffre affiché reste le chiffre mesuré.
  */
-.insights-funnel-row>div:last-child span,.insights-health-bar i,.insights-client-row i,.progress-fill {
+.insights-funnel-row>div:last-child span,.insights-health-bar i,.insights-client-row i,.progress-fill,
+.meeting-bar>i {
   animation:bar-grow 640ms var(--ease-out) 120ms both;
 }
 .insights-ring,.insights-donut { animation:ring-in 520ms cubic-bezier(.22,1.15,.36,1) both; }
@@ -660,9 +728,12 @@ tbody tr { transition:background-color var(--motion-fast) var(--ease-out); }
    * ligne. L'annuler afficherait toutes les barres pleines — un écran faux
    * plutôt qu'un écran calme.
    */
-  .insights-funnel-row>div:last-child span,.insights-health-bar i,.insights-client-row i,.progress-fill {
+  .insights-funnel-row>div:last-child span,.insights-health-bar i,.insights-client-row i,.progress-fill,
+  .meeting-bar>i {
     animation:none!important;
   }
+  /* Les parts d'une barre composée portent leur largeur : on ne les anime pas. */
+  .meeting-split>i { transition:none!important; }
 }
 @media (prefers-reduced-transparency: reduce) { .topbar,.mobile-nav { background:#fff; backdrop-filter:none; } }
 @media (prefers-contrast: more) {

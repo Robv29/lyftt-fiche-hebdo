@@ -1,8 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { Icon } from "@/components/Icon";
+import { SIGNAL_SCALE, countSignal } from "@/lib/domain/meeting-signal";
 import { appRoleLabel } from "@/lib/domain/types";
 import type { AppRole } from "@/lib/domain/types";
+import type { MeetingPersonLoad } from "@/lib/domain/weekly-meeting";
 import { setTeamNote } from "./actions";
 
 /**
@@ -16,32 +19,83 @@ import { setTeamNote } from "./actions";
  *
  * Une seule personne remplit pour le groupe : ce n'est donc pas un formulaire
  * par personne, et la ligne n'appartient pas à celui qu'elle nomme.
+ *
+ * **La charge est affichée, elle ne se tape pas.** C'était le défaut : six
+ * zones de texte vides à 9 h, avec pour seule indication « Charge, retards, ce
+ * qui a bloqué » — alors que la charge est mesurée (`production-requests.ts`)
+ * et que les actions en retard sont connues. On lit ce que l'application sait,
+ * et on n'écrit que ce qu'elle ne peut pas savoir.
+ *
+ * **Facultatif depuis ce lot** : ces notes ne retiennent pas la clôture, et
+ * l'écran le dit. « On n'est pas obligé de tout traiter pendant la réunion. »
  */
 export function TeamNotes({
   meetingId,
   team,
+  load,
   readOnly = false,
 }: {
   meetingId: string;
   team: readonly { profileId: string; name: string; role: AppRole; note: string | null }[];
+  /** La charge mesurée, par personne : affichée à côté du nom. */
+  load: readonly MeetingPersonLoad[];
   readOnly?: boolean;
 }) {
+  const byProfile = new Map(load.map((person) => [person.key, person]));
   return (
     <ul className="divide-y divide-line">
       {team.map((member) => (
-        <TeamLine key={member.profileId} meetingId={meetingId} member={member} readOnly={readOnly}/>
+        <TeamLine
+          key={member.profileId}
+          meetingId={meetingId}
+          member={member}
+          load={byProfile.get(member.profileId) ?? null}
+          readOnly={readOnly}
+        />
       ))}
     </ul>
+  );
+}
+
+/** Ce que l'application sait de la semaine de cette personne, en une ligne. */
+function LoadLine({ load }: { load: MeetingPersonLoad | null }) {
+  if (!load) {
+    return (
+      <p className="mt-0.5 text-xs text-ink-faint">
+        Aucune commande due la semaine passée, aucune action ouverte.
+      </p>
+    );
+  }
+  const behind = load.overdue + load.overdueActions;
+  const style = SIGNAL_SCALE[countSignal(behind, 1)];
+  const parts = [
+    load.orders > 0 ? `${load.orders} commande${load.orders > 1 ? "s" : ""} due${load.orders > 1 ? "s" : ""}` : null,
+    load.onTime > 0 ? `${load.onTime} rendue${load.onTime > 1 ? "s" : ""} à l’heure` : null,
+    load.late > 0 ? `${load.late} rendue${load.late > 1 ? "s" : ""} en retard` : null,
+    load.pending > 0 ? `${load.pending} en cours` : null,
+    load.openActions > 0 ? `${load.openActions} action${load.openActions > 1 ? "s" : ""} ouverte${load.openActions > 1 ? "s" : ""}` : null,
+  ].filter(Boolean);
+
+  return (
+    <p className={`mt-0.5 flex flex-wrap items-center gap-1 text-xs ${style.text}`}>
+      <Icon name={style.icon} className="h-3 w-3 shrink-0"/>
+      <span>
+        {parts.join(" · ")}
+        {behind > 0 && <strong> · {behind} en retard</strong>}
+      </span>
+    </p>
   );
 }
 
 function TeamLine({
   meetingId,
   member,
+  load,
   readOnly,
 }: {
   meetingId: string;
   member: { profileId: string; name: string; role: AppRole; note: string | null };
+  load: MeetingPersonLoad | null;
   readOnly: boolean;
 }) {
   const [note, setNote] = useState(member.note ?? "");
@@ -53,11 +107,12 @@ function TeamLine({
     <li className="px-5 py-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-sm font-semibold">{member.name}</p>
-        <span className="text-[11px] text-ink-faint">{appRoleLabel(member.role)}</span>
+        <span className="text-xs text-ink-faint">{appRoleLabel(member.role)}</span>
       </div>
+      <LoadLine load={load}/>
       {readOnly ? (
         saved ? (
-          <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-ink-soft">{saved}</p>
+          <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-ink-soft">{saved}</p>
         ) : (
           <p className="mt-1 text-xs text-ink-faint">Rien noté.</p>
         )
@@ -67,8 +122,8 @@ function TeamLine({
             aria-label={`Note sur ${member.name}`}
             rows={2}
             maxLength={1000}
-            className="field mt-1.5 text-xs"
-            placeholder="Charge, retards, ce qui a bloqué."
+            className="field mt-1.5 text-sm"
+            placeholder="Ce que les chiffres ne disent pas : ce qui a bloqué, ce qu’il faut lui enlever."
             value={note}
             onChange={(event) => setNote(event.target.value)}
             onBlur={() => {
@@ -84,7 +139,7 @@ function TeamLine({
               });
             }}
           />
-          {pending && <p className="mt-1 text-[11px] text-ink-faint">Enregistrement…</p>}
+          {pending && <p className="mt-1 text-xs text-ink-faint" role="status">Enregistrement…</p>}
           {error && <p className="mt-1 text-xs text-state-changes" role="alert">{error}</p>}
         </>
       )}

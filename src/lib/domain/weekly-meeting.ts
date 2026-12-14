@@ -284,6 +284,17 @@ export function verdictCallsForAction(verdict: MeetingVerdict): boolean {
  * incomplet retient la clôture. Aucune quatrième notion n'a été ajoutée — ni à
  * l'écran, ni à l'e-mail, ni à la règle de clôture.
  *
+ * **Axées production**, et c'est un recadrage explicite du propriétaire : « le
+ * but, c'est pas une réunion sur les chiffres, mais une réunion pour la
+ * production, la qualité de réponse aux clients, et que ça facilite le
+ * management de la production ». Les étapes ne commentent donc plus des
+ * compteurs : elles nomment ce qu'il faut décider. La note de l'agence, la
+ * satisfaction et tout indicateur financier restent dans `/indicateurs` et
+ * n'entrent pas ici.
+ *
+ * **Et « on n'est pas obligé de tout traiter »** : chaque étape dit si elle
+ * retient la clôture (`blocks`). Une seule le fait — les shootings.
+ *
  * `purpose` et `says` ne sont pas décoratifs : ils sont le **contenu de
  * l'ordre du jour** envoyé par e-mail à 14 h. L'équipe est dans la salle, elle
  * n'ouvre pas forcément l'application, et c'est ce texte qui doit lui permettre
@@ -302,6 +313,14 @@ export interface MeetingStepDeclaration {
   purpose: string;
   /** Ce qu'on dit, point par point. C'est l'ordre du jour de l'e-mail. */
   says: readonly string[];
+  /**
+   * L'étape retient-elle la clôture ?
+   *
+   * Déclaré ici et lu par `meetingClosing` : l'écran, l'e-mail et le refus de
+   * clôture ne peuvent donc pas s'accorder sur deux listes différentes de ce
+   * qui bloque.
+   */
+  blocks: boolean;
 }
 
 export const MEETING_STEPS: readonly MeetingStepDeclaration[] = [
@@ -309,13 +328,15 @@ export const MEETING_STEPS: readonly MeetingStepDeclaration[] = [
     key: "semaine_passee",
     position: 1,
     label: "La semaine passée",
-    purpose: "Ce qui a bien marché et ce qui a accroché, client par client, puis du côté de l’équipe.",
+    purpose: "Ce qui demande une décision de production : réponses au client, fiches parties à temps, corrections qui se répètent, charge de chacun.",
     says: [
-      "Pour chaque client : la fiche est-elle partie à temps, quelles corrections sont arrivées et de quel type, les publications sont-elles confirmées, les shootings livrés.",
-      "Un verdict par client : ça roule, à surveiller, problème — et une phrase si elle sert.",
-      "Côté équipe : charge de chacun, retards, ce qui a bloqué.",
+      "Les retours clients par motif, et surtout ceux qui reviennent d’une semaine sur l’autre chez le même client : c’est là qu’il y a une consigne à changer.",
+      "Le délai de réponse aux corrections, les fiches parties à temps ou non, les publications confirmées ou non.",
+      "La charge par personne : qui a rendu à l’heure, qui est en retard, ce qui a bloqué.",
+      "Un verdict par client et une note d’équipe si elles servent : facultatifs, ils ne retiennent pas la clôture.",
       "Chaque problème se transforme en action : un titre, un responsable, une date.",
     ],
+    blocks: false,
   },
   {
     key: "sujets",
@@ -323,22 +344,25 @@ export const MEETING_STEPS: readonly MeetingStepDeclaration[] = [
     label: "Les sujets de la semaine",
     purpose: "Ce qu’on raconte pour chaque client dont la fiche se prépare cette semaine.",
     says: [
-      "Client par client, le sujet de la semaine préparée — il s’écrit dans la fiche, c’est la consigne que la production lira.",
+      "Client par client, le sujet de la semaine préparée — il s’écrit ici, sans quitter la réunion, et c’est la consigne que la production lira.",
+      "Quand la fiche de la semaine existe, le sujet va dessus. Quand elle reste à créer, il est gardé sur la réunion et reporté sur la fiche à sa création.",
       "Les envies déposées par les clients sur leur lien de validation : elles existent pour ce moment-là.",
       "Un client dont le rythme vendu ne prévoit rien cette semaine n’est pas dans la liste.",
     ],
+    blocks: false,
   },
   {
     key: "shootings",
     position: 3,
     label: "Les shootings de la semaine",
-    purpose: "Chaque tournage de la semaine, briefé avant d’y aller.",
+    purpose: "Chaque tournage de la semaine, briefé avant d’y aller. C’est la seule étape qui retient la clôture.",
     says: [
       "Client, date, lieu : les tournages qui tombent dans la semaine.",
-      "Le brief de chaque shooting se remplit ici : heure d’arrivée, adresse et accès, interlocuteur et téléphone, contraintes, ce qu’il faut livrer.",
+      "Le brief de chaque shooting se remplit dans la réunion, sans en sortir : heure d’arrivée, adresse et accès, interlocuteur et téléphone, contraintes, ce qu’il faut livrer.",
       "Puis les thèmes : une liste de plans à cocher pour un lieu qui raconte, un thème écrit avec son hook pour chaque vidéo sinon. Le compte attendu est affiché, et il se tient.",
       "Un shooting de la semaine sans brief complet empêche de clôturer la réunion. Le PDF du cadreur se télécharge d’ici.",
     ],
+    blocks: true,
   },
 ];
 
@@ -381,13 +405,38 @@ export interface MeetingClientFacts {
   } | null;
   corrections: readonly MeetingCorrectionCount[];
   correctionsTotal: number;
+  /**
+   * Les corrections de la semaine **d'avant**, par motif.
+   *
+   * Lues pour une seule question, et c'est une demande explicite : « ceux qui
+   * reviennent d'une semaine sur l'autre chez le même client ». Un motif qui
+   * revient n'est pas un incident, c'est une consigne à changer — et c'est la
+   * seule façon de le voir. Vide quand la semaine d'avant n'a rien eu.
+   */
+  correctionsBefore: readonly MeetingCorrectionCount[];
+  /** Publications sorties et cochées : le dénominateur de la barre. */
+  confirmedPublications: number;
+  /**
+   * Programmées mais sur une fiche jamais partie chez le client : ce n'est pas
+   * un retard de publication, et sans cette tranche la barre ne totalise pas
+   * les publications prévues.
+   */
+  publicationsNotSent: number;
   /** Publications dont la case « publié » est restée vide. */
   unconfirmedPublications: number;
   /** En retard aussi, mais la coche est grisée : le client n'a pas validé. */
   awaitingApproval: number;
   shootingsDelivered: number;
   shootingsPending: number;
-  /** Comptes rendus de suivi mensuel encore à remplir pour ce client. */
+  /** Corrections repartie chez le client : versions renvoyées dans la semaine. */
+  correctionsResent: number;
+  /**
+   * Comptes rendus de suivi mensuel encore à remplir pour ce client.
+   *
+   * Gardé pour l'e-mail, **retiré de l'écran de la réunion** : c'est de
+   * l'administratif mensuel, pas du pilotage de production hebdomadaire. Il ne
+   * pèse plus dans l'ordre de passage non plus.
+   */
   trackingReportsToFill: number;
   /** Ce qui a accroché, et de quel côté. Nul sans fiche. */
   assessment: WeekAssessment | null;
@@ -428,13 +477,37 @@ export function meetingClientHeadline(facts: MeetingClientFacts): string {
   if (facts.awaitingApproval > 0) {
     parts.push(`${plural(facts.awaitingApproval, "publication")} en attente de validation`);
   }
-  if (facts.shootingsDelivered > 0) parts.push(`${plural(facts.shootingsDelivered, "shooting")} livré${facts.shootingsDelivered > 1 ? "s" : ""}`);
   if (facts.shootingsPending > 0) parts.push(`${plural(facts.shootingsPending, "shooting")} à livrer`);
-  if (facts.trackingReportsToFill > 0) {
-    parts.push(`${plural(facts.trackingReportsToFill, "compte rendu", "comptes rendus")} à remplir`);
-  }
 
   return parts.join(" · ");
+}
+
+/**
+ * Les motifs qui reviennent chez ce client, d'une semaine sur l'autre.
+ *
+ * Une correction isolée est un incident ; la même deux semaines de suite est
+ * une consigne qui n'est pas passée. C'est la seule comparaison que la réunion
+ * fait entre deux semaines, et elle existe pour produire une décision — pas
+ * pour meubler une courbe. La typologie n'est pas réécrite : les libellés sont
+ * ceux des types de tickets, tels que le scan les a lus.
+ */
+export interface MeetingCorrectionRepeat {
+  label: string;
+  /** Semaine passée en revue. */
+  now: number;
+  /** La semaine d'avant. */
+  before: number;
+}
+
+export function repeatedClientCorrections(facts: MeetingClientFacts): MeetingCorrectionRepeat[] {
+  const before = new Map(facts.correctionsBefore.map((entry) => [entry.label, entry.count]));
+  return facts.corrections
+    .flatMap((entry) => {
+      const earlier = before.get(entry.label) ?? 0;
+      return earlier > 0 ? [{ label: entry.label, now: entry.count, before: earlier }] : [];
+    })
+    .sort((first, second) => (second.now + second.before) - (first.now + first.before)
+      || first.label.localeCompare(second.label, "fr"));
 }
 
 /**
@@ -443,18 +516,26 @@ export function meetingClientHeadline(facts: MeetingClientFacts): string {
  * Une réunion de neuf heures se tient debout : si elle est écourtée, elle doit
  * l'être par la fin. On met donc devant ce qui a le plus de motifs, puis le
  * nom pour que deux semaines de suite se lisent dans le même ordre.
+ *
+ * Le poids est rendu par `meetingClientWeight` et l'écran l'affiche : un tri
+ * qui ne se dit pas se lit comme un désordre. Les comptes rendus de suivi n'y
+ * pèsent plus — administratif mensuel, pas production de la semaine ; un motif
+ * qui se répète, lui, pèse double, parce que c'est lui qui demande une
+ * décision.
  */
 export function byMeetingUrgency(first: MeetingClientFacts, second: MeetingClientFacts): number {
-  return weightOf(second) - weightOf(first) || first.clientName.localeCompare(second.clientName, "fr");
+  return meetingClientWeight(second) - meetingClientWeight(first)
+    || first.clientName.localeCompare(second.clientName, "fr");
 }
 
-function weightOf(facts: MeetingClientFacts): number {
+export function meetingClientWeight(facts: MeetingClientFacts): number {
   const motifs = (facts.assessment?.lyftt.length ?? 0) + (facts.assessment?.client.length ?? 0);
+  const repeats = repeatedClientCorrections(facts).length;
   return motifs * 10
+    + repeats * 8
     + facts.correctionsTotal
     + facts.unconfirmedPublications
     + facts.shootingsPending
-    + facts.trackingReportsToFill
     + (facts.sheet && !facts.sheet.sentOnTime ? 5 : 0);
 }
 
@@ -566,15 +647,38 @@ export interface MeetingBlocker {
   href?: string;
 }
 
-/** L'écran du brief d'un shooting, depuis n'importe où. */
+/**
+ * L'écran du brief d'un shooting, **hors de la réunion**.
+ *
+ * Sortie facultative, gardée pour la fiche d'un shooting ajouté en cours de
+ * semaine. Ce n'est plus l'adresse que la clôture donne : le brief se remplit
+ * dans la réunion, et renvoyer sur un autre onglet pour lever un blocage était
+ * exactement ce que le propriétaire refuse.
+ */
 export function shootingBriefHref(lineId: string): string {
   return `/shootings/${lineId}#brief`;
 }
 
+/**
+ * Le brief d'un shooting **dans la page de la réunion**.
+ *
+ * Une ancre, pas une navigation : le panneau est à quelques centaines de
+ * pixels, et l'identifiant est unique par tournage — deux briefs ouverts en
+ * même temps portaient le même `#brief`, donc une ancre ambiguë.
+ */
+export function meetingShootingAnchor(lineId: string): string {
+  return `#brief-${lineId}`;
+}
+
 export interface MeetingClosingInput {
   status: MeetingStatus;
-  /** Les lignes de l'étape 1, verdicts compris. */
-  reviews: readonly MeetingClientReview[];
+  /**
+   * Les tournages de la semaine, et l'état de leur brief.
+   *
+   * Les verdicts clients ne sont plus de la partie : ils ne retiennent plus la
+   * clôture, et garder le paramètre aurait laissé croire le contraire au
+   * prochain lecteur.
+   */
   shootings: readonly MeetingShooting[];
 }
 
@@ -586,24 +690,24 @@ export interface MeetingClosingInput {
  * refuse sur `canClose`, l'e-mail de compte rendu ne part qu'après — tous
  * passent par cette fonction.
  *
- * Deux conditions aujourd'hui :
+ * **Une seule condition, et c'est un changement assumé** : les shootings de la
+ * semaine sont briefés. Un tournage sans brief complet retient la clôture, et
+ * le motif nomme ce qui manque sur ce tournage-là — pas « un brief est
+ * incomplet », mais l'heure d'arrivée, le téléphone ou les trois thèmes qui
+ * restent à écrire, avec l'ancre du panneau de la même page pour y aller.
+ * C'est le seul moment de la semaine où toute l'équipe est là pour y répondre,
+ * et c'est la seule chose qu'on ne peut pas rattraper plus tard : le cadreur
+ * part mercredi.
  *
- * 1. **Un verdict par client passé en revue.** C'est la seule chose que la
- *    réunion produit qui ne se déduit d'aucune donnée : sans elle, la ligne de
- *    la semaine ne dit rien de plus qu'un tableau de bord, et le compte rendu
- *    part vide. Les faits sont préremplis précisément pour que poser le verdict
- *    coûte un clic.
- * 2. **Les shootings de la semaine sont briefés.** Un tournage sans brief
- *    complet retient la clôture, et le motif nomme ce qui manque sur ce
- *    tournage-là — pas « un brief est incomplet », mais l'heure d'arrivée, le
- *    téléphone ou les trois thèmes qui restent à écrire, avec le lien pour y
- *    aller. C'est la décision du propriétaire, et c'est le seul moment de la
- *    semaine où toute l'équipe est là pour y répondre.
- *
- * Ce qui n'y est volontairement pas : les sujets. Un client peut légitimement
- * n'avoir aucun sujet arrêté le lundi matin — la fiche de la semaine préparée
- * n'existe pas toujours encore —, et bloquer là-dessus apprendrait à l'équipe à
- * écrire n'importe quoi pour pouvoir clore.
+ * **Ce qui ne bloque plus, et pourquoi.** Le verdict par client bloquait. Le
+ * propriétaire a tranché : « on n'est pas obligé de tout traiter pendant la
+ * réunion ». Et les chiffres lui donnent raison — les 37 clients actifs
+ * entrent tous à l'étape 1, dont 22 sans aucune fiche la semaine passée : la
+ * règle réclamait 37 clics pour pouvoir clore, dont 22 sur des dossiers sans
+ * matière. Une règle qu'on ne peut pas tenir s'apprend à se contourner, et
+ * c'est l'écran entier qu'on apprend à ignorer avec elle. Les verdicts, les
+ * notes d'équipe et les sujets restent donc facultatifs — l'écran le dit, et
+ * le compte rendu se contente de ce qui a été posé.
  */
 export function meetingClosing(input: MeetingClosingInput): {
   canClose: boolean;
@@ -615,25 +719,101 @@ export function meetingClosing(input: MeetingClosingInput): {
     return { canClose: false, blockers: [{ step: "semaine_passee", message: "Réunion déjà clôturée." }] };
   }
 
-  const missing = input.reviews.filter((review) => review.verdict === null);
-  if (missing.length > 0) {
-    const names = missing.slice(0, 4).map((review) => review.clientName).join(", ");
-    const rest = missing.length - Math.min(missing.length, 4);
-    blockers.push({
-      step: "semaine_passee",
-      message: `Verdict manquant sur ${plural(missing.length, "client")} : ${names}${rest > 0 ? ` et ${rest} autre${rest > 1 ? "s" : ""}` : ""}.`,
-    });
-  }
-
   for (const shooting of shootingsBlockingClosure(input.shootings)) {
     blockers.push({
       step: "shootings",
       message: `Shooting ${shooting.clientName} du ${shooting.date} — ${meetingShootingBriefLabel(shooting)}.`,
-      href: shootingBriefHref(shooting.lineId),
+      href: meetingShootingAnchor(shooting.lineId),
     });
   }
 
   return { canClose: blockers.length === 0, blockers };
+}
+
+// ---------------------------------------------------------------------------
+// 8 bis. L'avancement : où l'on en est, et ce qui reste
+// ---------------------------------------------------------------------------
+
+/** L'avancement d'une étape : ce qui est fait sur ce qui est attendu. */
+export interface MeetingStepProgress {
+  key: MeetingStepKey;
+  position: number;
+  label: string;
+  done: number;
+  total: number;
+  /** 0 à 100. Vaut 100 quand rien n'est attendu : il n'y a rien à faire. */
+  percentage: number;
+  /** L'étape retient-elle la clôture ? */
+  blocking: boolean;
+  /** Ce qui reste, en une phrase courte. Vide quand l'étape est faite. */
+  remaining: string;
+}
+
+export interface MeetingProgress {
+  steps: MeetingStepProgress[];
+  /** Avancement global : une étape vaut une étape, quel que soit son volume. */
+  percentage: number;
+  canClose: boolean;
+  blockers: MeetingBlocker[];
+}
+
+/**
+ * L'avancement de la réunion, pour la barre de tête.
+ *
+ * **Une barre, pas un paragraphe** : rien, en haut de l'écran, ne disait où on
+ * en était ni ce qui restait — les motifs n'apparaissaient qu'en bas, après
+ * sept cartes. Une étape facultative compte quand même dans la barre : elle
+ * mesure le travail de la réunion, pas la permission de clore. C'est
+ * `blocking`, lu dans la déclaration des étapes, qui dit ce qui retient.
+ *
+ * Le global pondère chaque étape à l'identique : trente-sept verdicts ne
+ * doivent pas écraser l'unique shooting qui, lui, empêche de clôturer.
+ */
+export function meetingProgress(input: MeetingClosingInput & {
+  /** Verdicts posés sur clients passés en revue. */
+  verdicts: { done: number; total: number };
+  /** Sujets écrits sur clients attendus la semaine préparée. */
+  topics: { done: number; total: number };
+}): MeetingProgress {
+  const briefable = input.shootings.filter((shooting) => !shooting.cancelled);
+  const briefed = briefable.filter((shooting) => shooting.briefComplete).length;
+
+  const steps: MeetingStepProgress[] = [
+    stepProgress("semaine_passee", input.verdicts.done, input.verdicts.total, (left) =>
+      `${plural(left, "client")} sans verdict — facultatif`),
+    stepProgress("sujets", input.topics.done, input.topics.total, (left) =>
+      `${plural(left, "sujet")} à écrire — facultatif`),
+    stepProgress("shootings", briefed, briefable.length, (left) =>
+      `${plural(left, "brief")} à finir — retient la clôture`),
+  ];
+
+  const closing = meetingClosing(input);
+  return {
+    steps,
+    percentage: Math.round(steps.reduce((total, step) => total + step.percentage, 0) / steps.length),
+    canClose: closing.canClose,
+    blockers: closing.blockers,
+  };
+}
+
+function stepProgress(
+  key: MeetingStepKey,
+  done: number,
+  total: number,
+  remaining: (left: number) => string,
+): MeetingStepProgress {
+  const declaration = meetingStep(key);
+  const left = Math.max(0, total - done);
+  return {
+    key,
+    position: declaration.position,
+    label: declaration.label,
+    done,
+    total,
+    percentage: total === 0 ? 100 : Math.round((done / total) * 100),
+    blocking: declaration.blocks,
+    remaining: left === 0 ? "" : remaining(left),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -717,6 +897,263 @@ export function meetingTotals(facts: readonly MeetingClientFacts[]): MeetingTota
   }
 
   return totals;
+}
+
+// ---------------------------------------------------------------------------
+// 11. Le sujet de la semaine : laquelle des deux consignes fait foi
+// ---------------------------------------------------------------------------
+
+/**
+ * Où s'écrit le sujet d'un client, et qui gagne quand les deux existent.
+ *
+ * Le défaut à corriger était net : un client dont la fiche de la semaine
+ * préparée n'existe pas encore n'avait **aucun endroit où écrire** — l'écran
+ * renvoyait au planning, et le sujet dicté à 9 h 05 était perdu. Lundi
+ * prochain, c'est le cas de 100 % des clients de l'étape 2 : zéro fiche existe
+ * sur la semaine préparée.
+ *
+ * La réunion garde donc sa propre consigne (`weekly_meeting_topics`), reportée
+ * dans `weekly_sheets.topic` au moment où la fiche est créée. Deux écritures
+ * possibles, donc une règle de préséance, et elle est ici :
+ *
+ * 1. **La fiche fait foi dès qu'elle existe.** C'est elle que la production
+ *    lit avant de produire ; une consigne de réunion qui la contredirait
+ *    serait la seconde version, celle que personne ne lit. Écrire à l'écran
+ *    écrit alors sur la fiche, par l'action que le planning utilise déjà.
+ * 2. **Tant qu'elle n'existe pas, la réunion fait foi**, et son texte sera
+ *    reporté à la création.
+ * 3. **Fiche refusée ou périmée** : plus rien ne s'écrit. La semaine ne sera
+ *    pas produite, la consigne n'a plus d'objet — et c'est la même frontière
+ *    que l'édition du contenu (`canEditSheetTopic`).
+ *
+ * Un seul champ à l'écran dans les trois cas, et le même geste. Quand la fiche
+ * existe mais est encore vide, le texte de la réunion préremplit le champ : on
+ * ne retape pas ce qui a été dit la semaine d'avant.
+ */
+export type MeetingTopicAuthority = "sheet" | "meeting" | "closed";
+
+export interface MeetingTopicState {
+  /** Qui fait foi, donc où l'écriture part. */
+  authority: MeetingTopicAuthority;
+  /** Ce que vaut la consigne aujourd'hui. Vide quand rien n'est écrit. */
+  value: string;
+  /** Le sujet sera-t-il reporté sur la fiche à sa création ? */
+  carriedOver: boolean;
+  /** Vrai quand le champ ne s'écrit plus. */
+  readOnly: boolean;
+  /**
+   * La consigne de réunion écartée parce que la fiche en porte une autre.
+   * Affichée, jamais silencieuse : deux personnes ont écrit, elles doivent le
+   * savoir. Nulle le reste du temps.
+   */
+  superseded: string | null;
+  /** Ce qu'il faut dire sous le champ. Nul quand il n'y a rien à expliquer. */
+  notice: string | null;
+}
+
+export function meetingTopicState(input: {
+  /** La fiche de la semaine préparée existe-t-elle ? */
+  sheetExists: boolean;
+  sheetTopic: string | null;
+  /** `canEditSheetTopic` sur son statut. Sans fiche, sans objet. */
+  sheetEditable: boolean;
+  /** La consigne gardée sur la réunion. */
+  meetingTopic: string | null;
+}): MeetingTopicState {
+  const sheetTopic = (input.sheetTopic ?? "").trim();
+  const meetingTopic = (input.meetingTopic ?? "").trim();
+
+  if (!input.sheetExists) {
+    return {
+      authority: "meeting",
+      value: meetingTopic,
+      carriedOver: true,
+      readOnly: false,
+      superseded: null,
+      notice: "La fiche de cette semaine reste à créer : le sujet est gardé sur la réunion et reporté dessus à sa création.",
+    };
+  }
+
+  if (!input.sheetEditable) {
+    return {
+      authority: "closed",
+      value: sheetTopic || meetingTopic,
+      carriedOver: false,
+      readOnly: true,
+      superseded: sheetTopic && meetingTopic && sheetTopic !== meetingTopic ? meetingTopic : null,
+      notice: "Fiche refusée ou périmée : son sujet n’est plus modifiable.",
+    };
+  }
+
+  return {
+    authority: "sheet",
+    // Préremplissage, pas concurrence : ce qui s'enregistre part sur la fiche.
+    value: sheetTopic || meetingTopic,
+    carriedOver: false,
+    readOnly: false,
+    superseded: sheetTopic && meetingTopic && sheetTopic !== meetingTopic ? meetingTopic : null,
+    notice: sheetTopic || !meetingTopic
+      ? null
+      : "Repris de la réunion : enregistrer l’écrit sur la fiche de la semaine.",
+  };
+}
+
+/**
+ * La semaine de la réunion qui prépare une fiche donnée.
+ *
+ * L'inverse de `subjectWeek` : la fiche de la semaine N a été décidée à la
+ * réunion de N-1. C'est par là que la création d'une fiche retrouve la
+ * consigne dictée le lundi.
+ */
+export function meetingWeekPreparing(sheetWeekStart: string): MeetingWeek {
+  return weekOf(shiftCivilDay(sheetWeekStart, -7));
+}
+
+// ---------------------------------------------------------------------------
+// 12. Les chiffres qui servent à décider
+// ---------------------------------------------------------------------------
+
+/** Ce qu'une personne a porté la semaine passée. */
+export interface MeetingPersonLoad {
+  /** Nul pour « non renseigné » : une commande sans personne connue. */
+  key: string | null;
+  name: string;
+  orders: number;
+  onTime: number;
+  late: number;
+  pending: number;
+  overdue: number;
+  /** Actions de réunion encore ouvertes sur son nom. */
+  openActions: number;
+  /** Dont celles dont l'échéance est passée. */
+  overdueActions: number;
+}
+
+/**
+ * La semaine passée, réduite à ce qui sert à décider.
+ *
+ * Trois familles, et pas une de plus : **la réponse au client** (délai,
+ * corrections renvoyées, motifs qui se répètent), **le rythme** (fiches
+ * parties à temps, publications confirmées), **la charge** (qui a rendu quoi,
+ * qui est en retard). La note de l'agence, la satisfaction et les indicateurs
+ * financiers n'y sont pas, et c'est délibéré : ils vivent dans `/indicateurs`,
+ * et la réunion n'en importe aucun.
+ *
+ * `motifWeeks` est le nombre de semaines couvertes par `motifs` : un graphique
+ * qui ne dit pas son `n` mène à une décision sur deux tickets. Sur les volumes
+ * réels — deux tickets sur la semaine passée en revue — c'est la différence
+ * entre une mesure et une anecdote.
+ */
+export interface MeetingReviewStats {
+  clients: number;
+  sheetsOnTime: number;
+  sheetsLate: number;
+  sheetsMissing: number;
+  publicationsConfirmed: number;
+  publicationsUnconfirmed: number;
+  publicationsAwaiting: number;
+  /** Prévues sur une fiche jamais partie : la quatrième tranche de la barre. */
+  publicationsNotSent: number;
+  correctionsTotal: number;
+  /** Versions corrigées reparties chez le client dans la semaine. */
+  correctionsResent: number;
+  /** Les motifs, semaine passée et semaine d'avant, du plus fréquent au moins. */
+  motifs: MeetingCorrectionRepeat[];
+  motifWeeks: number;
+  /** Les clients chez qui un motif revient : la liste qui demande une décision. */
+  repeats: { clientName: string; repeats: MeetingCorrectionRepeat[] }[];
+  load: MeetingPersonLoad[];
+}
+
+export function meetingReviewStats(
+  facts: readonly MeetingClientFacts[],
+  input: {
+    /** Charge par personne, mesurée par le module des commandes de production. */
+    load: readonly MeetingPersonLoad[];
+    /** Les actions encore ouvertes, pour les poser sur les mêmes personnes. */
+    openActions: readonly MeetingAction[];
+    today: string;
+    /** Nombre de semaines lues pour les motifs. Deux aujourd'hui. */
+    motifWeeks: number;
+  },
+): MeetingReviewStats {
+  const stats: MeetingReviewStats = {
+    clients: facts.length,
+    sheetsOnTime: 0,
+    sheetsLate: 0,
+    sheetsMissing: 0,
+    publicationsConfirmed: 0,
+    publicationsUnconfirmed: 0,
+    publicationsAwaiting: 0,
+    publicationsNotSent: 0,
+    correctionsTotal: 0,
+    correctionsResent: 0,
+    motifs: [],
+    motifWeeks: input.motifWeeks,
+    repeats: [],
+    load: [],
+  };
+
+  const motifs = new Map<string, MeetingCorrectionRepeat>();
+  const bump = (label: string, week: "now" | "before", count: number) => {
+    const entry = motifs.get(label) ?? { label, now: 0, before: 0 };
+    entry[week] += count;
+    motifs.set(label, entry);
+  };
+
+  for (const line of facts) {
+    if (!line.sheet || !line.sheet.sentAt) stats.sheetsMissing += 1;
+    else if (line.sheet.sentOnTime) stats.sheetsOnTime += 1;
+    else stats.sheetsLate += 1;
+
+    stats.publicationsConfirmed += line.confirmedPublications;
+    stats.publicationsUnconfirmed += line.unconfirmedPublications;
+    stats.publicationsAwaiting += line.awaitingApproval;
+    stats.publicationsNotSent += line.publicationsNotSent;
+    stats.correctionsTotal += line.correctionsTotal;
+    stats.correctionsResent += line.correctionsResent;
+
+    for (const entry of line.corrections) bump(entry.label, "now", entry.count);
+    for (const entry of line.correctionsBefore) bump(entry.label, "before", entry.count);
+
+    const repeats = repeatedClientCorrections(line);
+    if (repeats.length > 0) stats.repeats.push({ clientName: line.clientName, repeats });
+  }
+
+  stats.motifs = [...motifs.values()]
+    .sort((first, second) => (second.now + second.before) - (first.now + first.before)
+      || first.label.localeCompare(second.label, "fr"));
+
+  /*
+   * Les actions ouvertes se posent sur la même ligne que les commandes : c'est
+   * la charge réelle d'une personne un lundi matin, et séparer les deux
+   * obligerait à lire deux listes pour savoir à qui confier la suivante.
+   */
+  const byKey = new Map<string | null, MeetingPersonLoad>(
+    input.load.map((person) => [person.key, { ...person }]),
+  );
+  for (const action of input.openActions) {
+    if (action.status !== "a_faire") continue;
+    const key = action.ownerId ?? null;
+    const person = byKey.get(key) ?? {
+      key,
+      name: action.ownerName ?? "Non renseigné",
+      orders: 0, onTime: 0, late: 0, pending: 0, overdue: 0,
+      openActions: 0, overdueActions: 0,
+    };
+    person.openActions += 1;
+    if (isActionOverdue(action, input.today)) person.overdueActions += 1;
+    byKey.set(key, person);
+  }
+
+  stats.load = [...byKey.values()]
+    .filter((person) => person.orders > 0 || person.openActions > 0)
+    .sort((first, second) => Number(first.key === null) - Number(second.key === null)
+      || (second.overdue + second.overdueActions) - (first.overdue + first.overdueActions)
+      || (second.orders + second.openActions) - (first.orders + first.openActions)
+      || first.name.localeCompare(second.name, "fr"));
+
+  return stats;
 }
 
 /** Le résumé en une ligne : « 12 clients · 9 fiches à temps · 2 en retard ». */

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Icon } from "@/components/Icon";
 import { PageHeader } from "@/components/ui";
+import { SIGNAL_SCALE } from "@/lib/domain/meeting-signal";
 import {
   MEETING_ESCALATION_HOUR,
   MEETING_HOUR,
@@ -91,7 +93,8 @@ export default async function ReunionPage() {
           ? "Réunion clôturée : le compte rendu est parti à l’équipe. Elle reste modifiable en rouvrant une action, mais l’alerte est éteinte."
           : `Le briefing de la semaine. Une seule personne remplit pour le groupe. Sans clôture à ${MEETING_ESCALATION_HOUR} h, l’ordre du jour part par e-mail aux dirigeants.`}
         actions={
-          <span className={`badge ${closed ? "bg-state-approved/10 text-state-approved" : "bg-state-changes/10 text-state-changes"}`}>
+          <span className={`badge gap-1 ${SIGNAL_SCALE[closed ? "ok" : "alert"].badge}`}>
+            <Icon name={SIGNAL_SCALE[closed ? "ok" : "alert"].icon} className="h-3.5 w-3.5"/>
             {MEETING_STATUS_LABELS[meeting.status]}
           </span>
         }
@@ -99,15 +102,18 @@ export default async function ReunionPage() {
 
       <MeetingView workspace={workspace} readOnly={closed}/>
 
+      {/*
+        L'historique, replié et en dernier.
+        C'était une carte de douze lignes au même rang que les étapes : du
+        reporting, pas du pilotage. On le garde — rouvrir une réunion sert —
+        mais il ne dispute plus la place à ce qu'on doit décider ce matin.
+      */}
       {history.length > 0 && (
-        <section className="section-card">
-          <div className="section-card-header">
-            <div>
-              <p className="eyebrow">Historique</p>
-              <h2 className="mt-1 font-semibold">Réunions passées</h2>
-            </div>
-          </div>
-          <ul className="divide-y divide-line">
+        <details className="section-card">
+          <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-ink-soft hover:text-ink">
+            Réunions passées ({history.length})
+          </summary>
+          <ul className="divide-y divide-line border-t border-line">
             {history.map((entry) => (
               <li key={entry.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
                 <div className="min-w-0">
@@ -117,7 +123,6 @@ export default async function ReunionPage() {
                   <p className="mt-0.5 text-xs text-ink-faint">
                     {MEETING_STATUS_LABELS[entry.status]}
                     {entry.closedByName && <> par {entry.closedByName}</>}
-                    {entry.verdictsReported > 0 && <> · {entry.verdictsReported} dossier{entry.verdictsReported > 1 ? "s" : ""} à suivre</>}
                     {entry.actionsOpen > 0 && <> · {entry.actionsOpen} action{entry.actionsOpen > 1 ? "s" : ""} ouverte{entry.actionsOpen > 1 ? "s" : ""}</>}
                   </p>
                 </div>
@@ -130,7 +135,7 @@ export default async function ReunionPage() {
               </li>
             ))}
           </ul>
-        </section>
+        </details>
       )}
     </div>
   );

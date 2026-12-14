@@ -3,8 +3,12 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { todayInParis } from "@/lib/domain/client-lifecycle";
 import type { AppRole } from "@/lib/domain/types";
-import { scanWeeklyMeeting, type WeeklyMeetingScan } from "@/lib/metrics/weekly-meeting-scan";
-import { readShootingBriefs, type ShootingBriefDesk } from "@/lib/internal/shooting-brief-read";
+import {
+  MEETING_MOTIF_WEEKS,
+  scanWeeklyMeeting,
+  type WeeklyMeetingScan,
+} from "@/lib/metrics/weekly-meeting-scan";
+import type { ShootingBriefDesk } from "@/lib/internal/shooting-brief-read";
 import {
   MEETING_MINUTES_ROLES,
   isMeetingActionStatus,
@@ -13,11 +17,15 @@ import {
   meetingClosing,
   meetingEscalatesAt,
   meetingOpensAt,
+  meetingProgress,
+  meetingReviewStats,
   meetingWeek,
   reviewedWeek,
   type MeetingAction,
   type MeetingBlocker,
   type MeetingClientReview,
+  type MeetingProgress,
+  type MeetingReviewStats,
   type MeetingStatus,
   type MeetingVerdict,
   type MeetingWeek,
@@ -388,6 +396,10 @@ export interface MeetingWorkspace {
   previousActions: MeetingAction[];
   previousMeetingId: string | null;
   closing: { canClose: boolean; blockers: MeetingBlocker[] };
+  /** L'avancement des trois étapes, pour le fil de tête. */
+  progress: MeetingProgress;
+  /** La semaine passée réduite à ce qui sert à décider. */
+  review: MeetingReviewStats;
   /** Date civile parisienne : une action en retard se juge dessus. */
   today: string;
 }
@@ -400,7 +412,7 @@ export async function readMeetingWorkspace(
   const previous = await readMeeting(supabase, reviewedWeek(meeting.week.weekStart));
 
   const [scan, verdicts, team, actionsByMeeting] = await Promise.all([
-    scanWeeklyMeeting(supabase, meeting.week, now),
+    scanWeeklyMeeting(supabase, meeting.week, now, meeting.id),
     readMeetingVerdicts(supabase, meeting.id),
     readMeetingTeam(supabase, meeting.id),
     readMeetingActions(supabase, previous ? [meeting.id, previous.id] : [meeting.id]),
@@ -413,36 +425,49 @@ export async function readMeetingWorkspace(
     note: verdictByClient.get(facts.clientId)?.note ?? null,
   }));
 
-  /*
-   * Les briefs des tournages de la semaine, pour que l'étape 3 soit l'écran où
-   * on les remplit — et pas un lien vers un autre onglet. C'est la demande du
-   * propriétaire : « le brief se remplit depuis la réunion ».
-   *
-   * L'échec est rattrapé : la matière du chemin de pensée est un confort, et
-   * perdre la réunion entière parce qu'une envie client est illisible serait
-   * disproportionné. L'état de complétude, lui, vient du scan — qui, lui,
-   * échoue bruyamment.
-   */
-  const briefs = await readShootingBriefs(
-    supabase,
-    scan.shootings
-      .filter((shooting) => !shooting.cancelled)
-      .map((shooting) => ({ lineId: shooting.lineId, clientId: shooting.clientId, date: shooting.date })),
-  ).catch((error) => {
-    console.error("[réunion] briefs de shooting illisibles", error);
-    return new Map<string, ShootingBriefDesk>();
-  });
+  const actions = actionsByMeeting.get(meeting.id) ?? [];
+  const previousActions = previous ? actionsByMeeting.get(previous.id) ?? [] : [];
+  const today = todayInParis(now);
 
   return {
     meeting,
     scan,
     reviews,
     team,
-    briefs: [...briefs.values()],
-    actions: actionsByMeeting.get(meeting.id) ?? [],
-    previousActions: previous ? actionsByMeeting.get(previous.id) ?? [] : [],
+    /*
+     * Les briefs viennent du scan, et d'une seule lecture.
+     *
+     * Ils étaient lus deux fois — ici pour l'éditeur, là pour la complétude —,
+     * et l'échec d'ici était avalé : la réunion affichait « brief illisible
+     * pour ce tournage » sur **tous** les tournages à la fois tout en refusant
+     * de clôturer à cause d'eux, le seul remède proposé étant un lien hors de
+     * l'onglet. Une lecture, une vérité, et un échec qui se dit.
+     */
+    briefs: scan.briefs,
+    actions,
+    previousActions,
     previousMeetingId: previous?.id ?? null,
-    closing: meetingClosing({ status: meeting.status, reviews, shootings: scan.shootings }),
-    today: todayInParis(now),
+    closing: meetingClosing({ status: meeting.status, shootings: scan.shootings }),
+    progress: meetingProgress({
+      status: meeting.status,
+      shootings: scan.shootings,
+      verdicts: {
+        done: reviews.filter((review) => review.verdict !== null).length,
+        total: reviews.length,
+      },
+      topics: {
+        // Le sujet qui compte est celui qui fait foi : la fiche, sinon la réunion.
+        done: scan.subjects.filter((subject) =>
+          Boolean(subject.topic?.trim() || subject.meetingTopic?.trim())).length,
+        total: scan.subjects.length,
+      },
+    }),
+    review: meetingReviewStats(scan.facts, {
+      load: scan.load,
+      openActions: [...actions, ...previousActions],
+      today,
+      motifWeeks: MEETING_MOTIF_WEEKS,
+    }),
+    today,
   };
 }

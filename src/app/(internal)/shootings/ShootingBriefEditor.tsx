@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo, useState, useTransition, type ReactNode } from "react";
+import { useId, useMemo, useRef, useState, useTransition, type FocusEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { Icon } from "@/components/Icon";
+import { SIGNAL_SCALE } from "@/lib/domain/meeting-signal";
 import {
   BRIEF_FAMILIES,
   BRIEF_FAMILY_LABELS,
@@ -22,6 +24,7 @@ import {
   shootingBriefComplete,
   shotPresetsFor,
   themeAngle,
+  type BriefCompleteness,
   type BriefFamily,
   type BriefStep,
   type ShootingBriefContext,
@@ -82,6 +85,19 @@ export interface ShootingBriefEditorProps {
   defaultOpen?: boolean;
   /** Réunion clôturée relue : on lit, on n'écrit plus. */
   readOnly?: boolean;
+  /**
+   * Le parent apprend qu'un brief vient d'être enregistré, et ce qu'il vaut.
+   *
+   * **C'est ce qui remplace le rechargement perçu.** Sans ce rappel, il fallait
+   * `router.refresh()` en plus du `revalidatePath("/reunion")` de l'action :
+   * deux rejeux de l'arbre serveur pour un seul enregistrement. La complétude,
+   * elle, est déjà calculée côté client par la même règle pure : la passer au
+   * parent suffit, l'écran bouge aussitôt et la page ne saute pas.
+   *
+   * Quand le rappel est fourni, le composant ne rafraîchit plus de lui-même :
+   * c'est le parent qui décide ce qu'il relit.
+   */
+  onSaved?: (completeness: BriefCompleteness) => void;
 }
 
 let themeSeed = 0;
@@ -98,6 +114,7 @@ export function ShootingBriefEditor({
   exists,
   defaultOpen = false,
   readOnly = false,
+  onSaved,
 }: ShootingBriefEditorProps) {
   const router = useRouter();
   const [open, setOpen] = useState(defaultOpen);
@@ -105,6 +122,13 @@ export function ShootingBriefEditor({
   const [step, setStep] = useState<BriefStep>("lieu");
   const [feedback, setFeedback] = useState<{ ok: boolean; message?: string } | null>(null);
   const [pending, startTransition] = useTransition();
+  /*
+   * Ce que la base contient, sérialisé : c'est lui qui dit si un champ qu'on
+   * quitte a vraiment changé. Sans cette comparaison, l'enregistrement
+   * automatique repartirait à chaque passage de focus — y compris pour aller
+   * cliquer sur « PDF du cadreur ».
+   */
+  const saved = useRef(JSON.stringify(initial));
 
   const completeness = useMemo(() => shootingBriefComplete(draft, context), [draft, context]);
   const expected = completeness.expectedThemes;
@@ -112,8 +136,9 @@ export function ShootingBriefEditor({
 
   const patch = (changes: Partial<ShootingBriefDraft>) => setDraft((current) => ({ ...current, ...changes }));
 
-  const save = (next: ShootingBriefDraft = draft) =>
-    startTransition(async () => {
+  /** L'envoi lui-même, attendable : le PDF ne doit pas partir avant lui. */
+  const push = async (next: ShootingBriefDraft) => {
+      saved.current = JSON.stringify(next);
       const result = await saveShootingBrief({
         budgetLineId,
         family: next.family,
@@ -132,8 +157,55 @@ export function ShootingBriefEditor({
         notes: next.notes,
       });
       setFeedback(result);
-      if (result.ok) router.refresh();
-    });
+      if (!result.ok) {
+        // La base n'a pas pris : on remet le témoin, sinon le champ suivant
+        // qu'on quitte croirait que tout est déjà enregistré.
+        saved.current = "";
+        return;
+      }
+      if (onSaved) onSaved(shootingBriefComplete(next, context));
+      else router.refresh();
+  };
+
+  const save = (next: ShootingBriefDraft = draft) => startTransition(() => push(next));
+
+  /*
+   * Enregistrement automatique en quittant un champ.
+   *
+   * Le propriétaire demande « enregistrement immédiat, sans bouton
+   * enregistrer quand c'est possible ». Sur un brief, « immédiat » ne peut pas
+   * vouloir dire « à chaque frappe » — on enverrait une phrase à moitié
+   * écrite —, donc c'est à la **sortie du champ**, exactement comme le verdict
+   * d'un client et la note d'équipe. `relatedTarget` garde le panneau : passer
+   * d'un champ à l'autre ne déclenche rien tant qu'on reste dedans, et c'est
+   * ce qui évite un envoi par tabulation.
+   *
+   * Le bouton reste, et ce n'est pas une contradiction : une réunion
+   * s'interrompt, et quelqu'un doit pouvoir enregistrer sans avoir à cliquer
+   * ailleurs pour perdre le focus.
+   */
+  const autosave = (event: FocusEvent<HTMLDivElement>) => {
+    if (readOnly || pending) return;
+    /*
+     * Le focus ne compte comme « resté dedans » que s'il passe à un autre
+     * champ : un bouton — replier, changer d'étape, ouvrir le PDF — n'est pas
+     * une saisie en cours, et s'y arrêter faisait perdre ce qui venait d'être
+     * tapé pendant que la pastille affirmait le contraire.
+     */
+    const next = event.relatedTarget as HTMLElement | null;
+    const staysInAField = next !== null
+      && event.currentTarget.contains(next)
+      && (next.tagName === "INPUT" || next.tagName === "TEXTAREA" || next.tagName === "SELECT");
+    if (staysInAField) return;
+    if (JSON.stringify(draft) === saved.current) return;
+    save();
+  };
+
+  /** Ce qui est tapé mais pas encore parti. */
+  const unsaved = () => !readOnly && !pending && JSON.stringify(draft) !== saved.current;
+
+  /** Enregistrer et attendre : pour le PDF, qui imprimerait sinon l'état d'avant. */
+  const flush = async () => { if (unsaved()) await push(draft); };
 
   const gapsOf = (target: BriefStep) => completeness.missing.filter((gap) => gap.step === target).length;
 
@@ -155,7 +227,17 @@ export function ShootingBriefEditor({
   }
 
   return (
-    <div id="brief" className="rounded-2xl border border-line bg-white">
+    /*
+     * L'identifiant porte la ligne de budget, et non un `#brief` en dur : la
+     * réunion monte un panneau par tournage, et deux `#brief` sur la même page
+     * faisaient une ancre ambiguë — celle que le bloqueur de clôture suit.
+     * `scroll-mt` laisse la barre du haut au-dessus du panneau visé.
+     */
+    <div
+      id={`brief-${budgetLineId}`}
+      className="scroll-mt-24 rounded-2xl border border-line bg-white"
+      onBlur={autosave}
+    >
       {/* Le compteur ne quitte pas l'écran : c'est lui qui pousse. */}
       <header className="border-b border-line px-4 py-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -170,9 +252,13 @@ export function ShootingBriefEditor({
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             <BriefStateBadge complete={completeness.complete} missing={completeness.missing.length}/>
-            <PdfLink budgetLineId={budgetLineId}/>
+            <PdfLink budgetLineId={budgetLineId} beforeOpen={flush}/>
             {!defaultOpen && (
-              <button type="button" className="text-[11px] text-ink-faint hover:underline" onClick={() => setOpen(false)}>
+              <button
+                type="button"
+                className="text-[11px] text-ink-faint hover:underline"
+                onClick={() => { if (unsaved()) save(); setOpen(false); }}
+              >
                 Replier
               </button>
             )}
@@ -191,9 +277,7 @@ export function ShootingBriefEditor({
                 className={`badge transition-transform active:scale-95 ${
                   step === candidate
                     ? "bg-ink text-white"
-                    : gaps > 0
-                      ? "bg-state-changes/10 text-state-changes"
-                      : "bg-state-approved/10 text-state-approved"
+                    : SIGNAL_SCALE[gaps > 0 ? "alert" : "ok"].badge
                 }`}
                 onClick={() => setStep(candidate)}
               >
@@ -217,7 +301,6 @@ export function ShootingBriefEditor({
             draft={draft}
             context={context}
             material={material}
-            expected={expected}
             patch={patch}
             readOnly={readOnly}
           />
@@ -297,24 +380,52 @@ function stepAfter(step: BriefStep): BriefStep | null {
   return index >= 0 && index < BRIEF_STEPS.length - 1 ? BRIEF_STEPS[index + 1]! : null;
 }
 
-function BriefStateBadge({ complete, missing }: { complete: boolean; missing: number }) {
+/**
+ * L'état du brief, sur l'échelle de la maison.
+ *
+ * Trois niveaux et non deux : un brief qu'il reste à ouvrir en entier et un
+ * brief à qui manque le téléphone ne demandent pas le même geste. Le mot et
+ * l'icône accompagnent la couleur — la pastille bicolore d'avant disait son
+ * état par la seule teinte.
+ */
+export function BriefStateBadge({ complete, missing }: { complete: boolean; missing: number }) {
+  const level = complete ? "ok" : missing > 3 ? "alert" : "watch";
+  const style = SIGNAL_SCALE[level];
   return (
-    <span className={`badge ${complete ? "bg-state-approved/10 text-state-approved" : "bg-state-changes/10 text-state-changes"}`}>
+    <span className={`badge gap-1 ${style.badge}`}>
+      <Icon name={style.icon} className="h-3 w-3"/>
       {complete ? "Brief complet" : `${missing} point${missing > 1 ? "s" : ""} à remplir`}
     </span>
   );
 }
 
-/** Le PDF du cadreur, au même endroit dans les deux écrans. */
-function PdfLink({ budgetLineId }: { budgetLineId: string }) {
+/**
+ * Le PDF du cadreur, au même endroit dans les deux écrans.
+ *
+ * Il attend l'enregistrement : la requête part sinon en même temps que
+ * l'action serveur et imprime l'état d'avant — un brief complet à l'écran, un
+ * PDF qui annonce ce qui manque.
+ */
+function PdfLink({ budgetLineId, beforeOpen }: { budgetLineId: string; beforeOpen?: () => Promise<void> | void }) {
+  const [opening, setOpening] = useState(false);
+  const href = `/api/brief-shooting/${budgetLineId}`;
   return (
     <a
-      href={`/api/brief-shooting/${budgetLineId}`}
+      href={href}
       target="_blank"
       rel="noopener"
       className="badge bg-canvas text-ink-soft hover:bg-ink hover:text-white"
+      onClick={(event) => {
+        if (!beforeOpen) return;
+        event.preventDefault();
+        setOpening(true);
+        void Promise.resolve(beforeOpen()).finally(() => {
+          setOpening(false);
+          window.open(href, "_blank", "noopener");
+        });
+      }}
     >
-      PDF du cadreur ↓
+      {opening ? "Enregistrement…" : "PDF du cadreur ↓"}
     </a>
   );
 }
@@ -464,14 +575,12 @@ function StepLivrables({
   draft,
   context,
   material,
-  expected,
   patch,
   readOnly,
 }: {
   draft: ShootingBriefDraft;
   context: ShootingBriefContext;
   material: ShootingBriefEditorProps["material"];
-  expected: number;
   patch: Patch;
   readOnly: boolean;
 }) {
@@ -490,28 +599,22 @@ function StepLivrables({
         {" "}C’est de là que part le compte attendu tant que rien n’est saisi ici.
       </p>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="Photos à livrer" hint="0 si le tournage est vidéo seule.">
-          <input
-            type="number"
-            min={0}
-            max={BRIEF_LIMITS.photos}
-            className="field"
-            disabled={readOnly}
-            value={draft.photosExpected ?? ""}
-            onChange={(event) => patch({ photosExpected: event.target.value === "" ? null : Number(event.target.value) })}
-          />
-        </Field>
-        <Field label="Vidéos à livrer" hint="C’est ce nombre qui fixe le compte de thèmes.">
-          <input
-            type="number"
-            min={0}
-            max={BRIEF_LIMITS.videos}
-            className="field"
-            disabled={readOnly}
-            value={draft.videosExpected ?? ""}
-            onChange={(event) => patch({ videosExpected: event.target.value === "" ? null : Number(event.target.value) })}
-          />
-        </Field>
+        <Counter
+          label="Photos à livrer"
+          hint="0 si le tournage est vidéo seule."
+          max={BRIEF_LIMITS.photos}
+          value={draft.photosExpected}
+          disabled={readOnly}
+          onChange={(value) => patch({ photosExpected: value })}
+        />
+        <Counter
+          label="Vidéos à livrer"
+          hint="C’est ce nombre qui fixe le compte de thèmes, en direct."
+          max={BRIEF_LIMITS.videos}
+          value={draft.videosExpected}
+          disabled={readOnly}
+          onChange={(value) => patch({ videosExpected: value })}
+        />
         <Field label="Livraison attendue" hint="Ce qu’on a promis au client.">
           <input
             type="date"
@@ -522,10 +625,16 @@ function StepLivrables({
           />
         </Field>
       </div>
-      <p className="text-[11px] leading-relaxed text-ink-soft">
+      {/*
+        Le compte attendu est calculé sur la saisie en cours, par la même règle
+        que l'étape 4 : il n'y a donc rien à enregistrer pour le voir bouger.
+        La phrase qui l'affirmait ne pouvait jamais s'afficher — `preview` et
+        `expected` partaient du même brouillon — et laissait croire le
+        contraire. Retirée.
+      */}
+      <p className="text-xs leading-relaxed text-ink-soft">
         Avec ces chiffres : <span className="font-semibold">{preview} {preview > 1 ? unit.many : unit.one}</span>{" "}
-        {preview > 1 ? "attendus" : "attendu"} à l’étape suivante
-        {preview !== expected && " (le compte se met à jour en enregistrant)"}.
+        {preview > 1 ? "attendus" : "attendu"} à l’étape suivante.
       </p>
       <Field label="Notes libres" hint="Ce qui ne rentre dans aucune case, et que le cadreur doit savoir.">
         <textarea
@@ -642,7 +751,11 @@ function StepThemes({
         {draft.themes.map((theme, index) => (
           <li key={theme.id} className="rounded-xl border border-line bg-canvas px-3 py-2.5">
             <div className="flex items-start justify-between gap-2">
-              <span className={`badge ${isThemeFilled(theme, draft.family) ? "bg-state-approved/10 text-state-approved" : "bg-state-changes/10 text-state-changes"}`}>
+              <span className={`badge gap-1 ${SIGNAL_SCALE[isThemeFilled(theme, draft.family) ? "ok" : "watch"].badge}`}>
+                <Icon
+                  name={SIGNAL_SCALE[isThemeFilled(theme, draft.family) ? "ok" : "watch"].icon}
+                  className="h-3 w-3"
+                />
                 {unit.one} {index + 1}
               </span>
               {!readOnly && (
@@ -851,6 +964,70 @@ function Material({
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * Un compte à livrer : **un curseur, et le nombre à côté**.
+ *
+ * Le propriétaire a demandé des curseurs pour ces deux compteurs, et il a
+ * raison sur le geste : on les pousse en parlant, sans viser un champ de
+ * saisie. Mais un curseur seul ne dit pas sa valeur de loin et se règle mal au
+ * clavier pour atteindre 12 — le nombre reste donc saisissable à côté, et les
+ * deux écrivent la même chose.
+ *
+ * Tant que rien n'est saisi, la valeur est nulle et non zéro : « zéro photo »
+ * est une décision, « pas encore dit » n'en est pas une — et la règle de
+ * complétude distingue les deux. Le curseur part donc de la gauche avec la
+ * mention « à dire », et le premier geste pose une valeur.
+ */
+function Counter({
+  label,
+  hint,
+  max,
+  value,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  max: number;
+  value: number | null;
+  disabled: boolean;
+  onChange: (value: number | null) => void;
+}) {
+  const id = `count-${useId()}`;
+  return (
+    <div>
+      <label className="label" htmlFor={id}>{label}</label>
+      <div className="flex items-center gap-2">
+        <input
+          id={id}
+          type="range"
+          min={0}
+          max={max}
+          step={1}
+          className="h-6 w-full accent-accent"
+          disabled={disabled}
+          value={value ?? 0}
+          aria-valuetext={value === null ? "à dire" : String(value)}
+          onChange={(event) => onChange(Number(event.target.value))}
+        />
+        <input
+          type="number"
+          min={0}
+          max={max}
+          aria-label={`${label}, en chiffres`}
+          className="field w-16 shrink-0 px-2 py-1 text-center text-xs"
+          disabled={disabled}
+          value={value ?? ""}
+          onChange={(event) => onChange(event.target.value === "" ? null : Number(event.target.value))}
+        />
+      </div>
+      <p className="mt-0.5 text-[10px] leading-relaxed text-ink-faint">
+        {value === null ? "À dire : rien n’est encore décidé. " : ""}{hint}
+      </p>
+    </div>
   );
 }
 

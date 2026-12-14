@@ -3,6 +3,7 @@ import { createSupabaseServerClient, getCurrentProfile } from "@/lib/supabase/se
 import { appRoleLabel } from "@/lib/domain/types";
 import { nextDay, todayInParis } from "@/lib/domain/client-lifecycle";
 import { InternalShell } from "@/components/InternalShell";
+import type { NavEntry } from "@/lib/domain/internal-nav";
 import { EDITORIAL_ROLES } from "@/lib/internal/authorization";
 import { PRODUCTION_LEAD_ROLES } from "@/lib/domain/production-board";
 import { countUnclassifiedShootings } from "@/lib/shootings/query";
@@ -24,10 +25,35 @@ export default async function InternalLayout({
   if (!profile) redirect("/login");
 
   const supabase = await createSupabaseServerClient();
-  const { count: openTickets } = await supabase
-    .from("client_tickets")
-    .select("id", { count: "exact", head: true })
-    .not("status", "in", "(closed,cancelled,rejected,approved_by_client)");
+
+  /*
+   * Une pastille ne doit jamais emporter l'application.
+   *
+   * Le principe était écrit plus bas et appliqué à une partie des lectures
+   * seulement : les quatre premières — tickets ouverts, transmissions, les six
+   * comptes de production et l'échéance de demain — levaient sans filet, donc
+   * mettaient en écran blanc **tous** les écrans internes. Un compteur muet est
+   * un désagrément, un écran blanc est une panne. `counted` applique le même
+   * rattrapage à toutes.
+   */
+  const counted = (
+    query: PromiseLike<{ count: number | null }>,
+    name: string,
+  ): Promise<{ count: number | null }> => Promise.resolve(query).then(
+    (result) => result,
+    (error) => {
+      console.error(`[pastille ${name}] lecture impossible`, error);
+      return { count: 0 };
+    },
+  );
+
+  const { count: openTickets } = await counted(
+    supabase
+      .from("client_tickets")
+      .select("id", { count: "exact", head: true })
+      .not("status", "in", "(closed,cancelled,rejected,approved_by_client)"),
+    "tickets clients",
+  );
 
   const isProduction = ["graphic_designer", "video_editor"].includes(profile.role);
   const managesProduction = EDITORIAL_ROLES.includes(profile.role);
@@ -39,10 +65,13 @@ export default async function InternalLayout({
    * découvre le client la veille de son rendez-vous.
    */
   const { count: pendingTransmissions } = managesProduction
-    ? await supabase
-        .from("client_transmissions")
-        .select("id", { count: "exact", head: true })
-        .eq("statut", "a_traiter")
+    ? await counted(
+        supabase
+          .from("client_transmissions")
+          .select("id", { count: "exact", head: true })
+          .eq("statut", "a_traiter"),
+        "transmission",
+      )
     : { count: 0 };
 
   /*
@@ -71,7 +100,7 @@ export default async function InternalLayout({
    * des autres.
    */
   const scopeToMe = !(PRODUCTION_LEAD_ROLES as readonly string[]).includes(profile.role);
-  const productionCounts = await Promise.all(
+  const productionCounts = await Promise.all((
     isProduction
       ? [
           supabase
@@ -132,8 +161,8 @@ export default async function InternalLayout({
             .in("status", ["assigned", "in_progress", "reopened"])
             .eq("client_ticket_assignments.profile_id", profile.id)
             .eq("client_ticket_assignments.assignment_role", "contributor"),
-        ],
-  );
+        ]
+  ).map((query, index) => counted(query, `production ${index + 1}`)));
   /*
    * Échéance de production qui tombe demain.
    *
@@ -147,7 +176,10 @@ export default async function InternalLayout({
     .select("id", { count: "exact", head: true })
     .eq("status", "a_faire")
     .eq("due_on", nextDay(todayInParis()));
-  const { count: dueTomorrow } = await (scopeToMe ? dueTomorrowQuery.or(mineOrAssigned) : dueTomorrowQuery);
+  const { count: dueTomorrow } = await counted(
+    scopeToMe ? dueTomorrowQuery.or(mineOrAssigned) : dueTomorrowQuery,
+    "échéance de demain",
+  );
 
   /*
    * Pastille des comptes rendus de suivi mensuel.
@@ -156,10 +188,13 @@ export default async function InternalLayout({
    * suit, l'encadrement les compte tous. La table ne porte aucun montant, la
    * pastille n'est donc pas réservée à la direction.
    */
-  const trackingReportsQuery = supabase
-    .from("client_tracking_reports")
-    .select("id", { count: "exact", head: true })
-    .eq("status", "a_faire");
+  const trackingReportsQuery = counted(
+    supabase
+      .from("client_tracking_reports")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "a_faire"),
+    "comptes rendus",
+  );
 
   /*
    * Pastille des shootings non classés.
@@ -251,10 +286,7 @@ export default async function InternalLayout({
     : Promise.resolve(null);
 
   const [{ count: trackingReports }, unclassifiedShootings, weeklyAdvice, latePublications, meetingAlert] = await Promise.all([
-    trackingReportsQuery.then((result) => result, (error) => {
-      console.error("[pastille comptes rendus] lecture impossible", error);
-      return { count: 0 } as { count: number | null };
-    }),
+    trackingReportsQuery,
     profile.role === "super_admin"
       ? countUnclassifiedShootings(supabase).catch((error) => {
           console.error("[pastille shootings] lecture impossible", error);
@@ -330,11 +362,27 @@ export default async function InternalLayout({
   );
 
   /*
+   * Les entrées de navigation, **filtrées par rôle ici et regroupées ailleurs**.
+   *
+   * Ce fichier décide qui voit quoi ; `domain/internal-nav.ts` décide de
+   * l'ordre et des sections. La séparation n'est pas cosmétique : le
+   * regroupement s'applique après le filtrage, donc une section vide
+   * disparaît et aucune entrée n'apparaît pour un rôle qui ne l'avait pas. La
+   * réorganisation ne change **aucun droit** — un rôle voit exactement ce
+   * qu'il voyait, rangé autrement. L'ordre de ce tableau n'a donc plus
+   * d'importance pour l'affichage.
+   *
+   * Quatre jeux de droits, et le quatrième n'était écrit nulle part : le
+   * commercial (deux entrées), la production (une), l'encadrement éditorial
+   * (toutes), et `observer` — qui voit la liste complète **privée de Réunion
+   * et de Transmission**, parce que `managesProduction` les réserve aux trois
+   * rôles qui produisent.
+   *
    * Le commercial ne produit rien : il prépare des rendez-vous. Sa navigation
    * se limite donc à la carte et aux fiches clients — lui proposer Planning ou
    * Production l'enverrait sur des écrans que la RLS lui laisse vides.
    */
-  const links = profile.role === "commercial"
+  const links: NavEntry[] = profile.role === "commercial"
     ? [
         { href: "/implantations", label: "Nos implantations", icon: "map", badge: null },
         { href: "/clients", label: "Clients", icon: "users", badge: null },
@@ -344,8 +392,8 @@ export default async function InternalLayout({
     : [
         { href: "/", label: "Vue d’ensemble", icon: "dashboard", badge: null },
         /*
-         * La réunion vient juste après la vue d'ensemble, et avant le travail
-         * de la semaine : c'est l'ordre dans lequel le lundi se déroule. Elle
+         * La réunion est rangée dans « Le quotidien », juste après la vue
+         * d'ensemble : c'est l'ordre dans lequel le lundi se déroule. Elle
          * n'est proposée qu'aux trois rôles qui produisent — un observateur n'y
          * lirait rien, la politique de `weekly_meetings` ne lui ouvre aucune
          * ligne, et un commercial n'a pas cette liste de liens du tout.

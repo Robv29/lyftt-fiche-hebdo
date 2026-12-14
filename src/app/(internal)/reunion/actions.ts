@@ -39,10 +39,13 @@ import { env } from "@/lib/supabase/env";
  * passer. Le contrôle de rôle qui reste (`requireEditorialProfile`) ne sert
  * qu'à répondre une phrase utile au lieu d'une erreur de base.
  *
- * **Le sujet de la semaine n'est pas écrit ici** : l'étape 2 appelle
- * `setSheetTopic` (`fiches/topic-actions.ts`), exactement l'action que le
- * planning utilise. Deux chemins d'écriture vers `weekly_sheets.topic`
- * auraient donné deux consignes à la production pour la même semaine.
+ * **Le sujet de la semaine a deux destinations, et une seule règle.** Quand la
+ * fiche de la semaine préparée existe, l'étape 2 appelle `setSheetTopic`
+ * (`fiches/topic-actions.ts`) — exactement l'action que le planning utilise :
+ * deux chemins d'écriture vers `weekly_sheets.topic` auraient donné deux
+ * consignes à la production pour la même semaine. Quand elle n'existe pas
+ * encore, le sujet se pose ici (`setMeetingTopic`) et sera reporté sur la
+ * fiche à sa création. C'est `meetingTopicState` qui tranche, et lui seul.
  */
 
 export interface MeetingActionResult {
@@ -159,6 +162,72 @@ export async function setTeamNote(input: {
   await markInProgress(parsed.data.meetingId);
   revalidateMeeting();
   return { ok: true };
+}
+
+const meetingTopicSchema = z.object({
+  meetingId: uuid,
+  clientId: uuid,
+  topic: z.string().trim().max(300, "Sujet trop long (300 caractères maximum).").optional(),
+});
+
+/**
+ * Le sujet de la semaine, gardé sur la réunion.
+ *
+ * Appelée **uniquement** quand la fiche de la semaine préparée n'existe pas
+ * encore : c'est le cas que l'écran refusait de traiter, en renvoyant vers le
+ * planning un sujet qui venait d'être dicté. La règle de préséance est dans le
+ * domaine (`meetingTopicState`) ; cette action ne décide rien, elle écrit à
+ * l'endroit que la règle a désigné.
+ *
+ * Sous RLS comme tout le reste de la réunion : la politique borne au périmètre
+ * du dossier. Un sujet vide efface la ligne plutôt que d'y laisser une chaîne
+ * vide — « rien n'a été dicté » et « on a dicté le vide » ne doivent pas se
+ * lire pareil au moment du report.
+ */
+export async function setMeetingTopic(input: {
+  meetingId: string;
+  clientId: string;
+  topic?: string;
+}): Promise<MeetingActionResult> {
+  const profile = await requireEditorialProfile();
+  if (!profile) return { ok: false, message: "Action non autorisée." };
+
+  const parsed = meetingTopicSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, message: parsed.error.issues[0]?.message ?? "Sujet invalide." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const topic = sanitizeText(parsed.data.topic ?? "", 300).trim();
+
+  if (!topic) {
+    const { error } = await supabase
+      .from("weekly_meeting_topics")
+      .delete()
+      .eq("meeting_id", parsed.data.meetingId)
+      .eq("client_id", parsed.data.clientId);
+    if (error) return { ok: false, message: `Effacement impossible : ${error.message}` };
+    revalidateMeeting();
+    return { ok: true, message: "Sujet effacé." };
+  }
+
+  const { error } = await supabase
+    .from("weekly_meeting_topics")
+    .upsert(
+      {
+        meeting_id: parsed.data.meetingId,
+        client_id: parsed.data.clientId,
+        topic,
+        updated_by: profile.id,
+      },
+      { onConflict: "meeting_id,client_id" },
+    );
+
+  if (error) return { ok: false, message: `Enregistrement impossible : ${error.message}` };
+
+  await markInProgress(parsed.data.meetingId);
+  revalidateMeeting();
+  return { ok: true, message: "Sujet enregistré — il sera reporté sur la fiche à sa création." };
 }
 
 const actionSchema = z.object({
@@ -283,7 +352,7 @@ export async function closeMeeting(meetingId: string): Promise<MeetingActionResu
 
   const now = new Date();
   const [scan, verdicts, team] = await Promise.all([
-    scanWeeklyMeeting(supabase, meeting.week, now),
+    scanWeeklyMeeting(supabase, meeting.week, now, meetingId),
     readMeetingVerdicts(supabase, meetingId),
     readMeetingTeam(supabase, meetingId),
   ]);
@@ -295,7 +364,7 @@ export async function closeMeeting(meetingId: string): Promise<MeetingActionResu
     note: verdictByClient.get(facts.clientId)?.note ?? null,
   }));
 
-  const closing = meetingClosing({ status: meeting.status, reviews, shootings: scan.shootings });
+  const closing = meetingClosing({ status: meeting.status, shootings: scan.shootings });
   if (!closing.canClose) {
     return { ok: false, message: closing.blockers.map((blocker) => blocker.message).join(" ") };
   }
@@ -331,9 +400,17 @@ export async function closeMeeting(meetingId: string): Promise<MeetingActionResu
       .filter((line) => Boolean(line.note?.trim()))
       .map((line) => ({ name: line.name, note: line.note!.trim() })),
     actions,
+    /*
+     * Le sujet qui part dans le compte rendu est celui qui fait foi : la fiche
+     * si elle existe, la consigne gardée sur la réunion sinon. Relu ici, au
+     * moment de la clôture, et non au chargement de l'écran — c'est le dernier
+     * état en base qui est annoncé à l'équipe.
+     */
     subjects: scan.subjects
-      .filter((subject) => Boolean(subject.topic?.trim()))
-      .map((subject) => ({ clientName: subject.clientName, topic: subject.topic!.trim() })),
+      .flatMap((subject) => {
+        const topic = subject.topic?.trim() || subject.meetingTopic?.trim() || "";
+        return topic ? [{ clientName: subject.clientName, topic }] : [];
+      }),
     shootings: scan.shootings,
     meetingUrl: `${env.appUrl}/reunion/${meetingId}`,
   };

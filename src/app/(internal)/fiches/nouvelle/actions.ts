@@ -11,6 +11,7 @@ import {
 import { isoWeekStart } from "@/lib/domain/deadline";
 import { productionBlockedMessage } from "@/lib/domain/client-lifecycle";
 import { weekLifecycle } from "@/lib/domain/week-expectation";
+import { meetingWeekPreparing } from "@/lib/domain/weekly-meeting";
 import { normalizeHashtags, sanitizeText } from "@/lib/security/sanitize";
 import { SOCIAL_NETWORKS } from "@/lib/domain/types";
 
@@ -111,6 +112,49 @@ export async function createSheet(formData: FormData): Promise<SheetActionResult
   const sunday = new Date(monday);
   sunday.setUTCDate(monday.getUTCDate() + 6);
 
+  /*
+   * Le sujet dicté en réunion, reporté sur la fiche qui naît.
+   *
+   * La fiche de la semaine N a été décidée à la réunion de N-1
+   * (`meetingWeekPreparing`, l'inverse exact de `subjectWeek`). Tant que la
+   * fiche n'existait pas, la consigne était gardée sur la réunion : c'est ici
+   * qu'elle rejoint l'endroit que la production lit. À partir de maintenant,
+   * la fiche fait foi — c'est la règle de préséance, et elle n'a qu'un seul
+   * énoncé (`meetingTopicState`).
+   *
+   * Le sujet saisi dans le formulaire gagne : celui qui crée la fiche a la
+   * consigne sous les yeux et vient de la relire. Le report ne comble qu'un
+   * champ laissé vide.
+   *
+   * Lecture rattrapée : une consigne illisible ne doit pas empêcher de créer
+   * la fiche. On le dit dans les traces, et la fiche part sans sujet — ce qui
+   * est exactement l'état d'avant ce lot.
+   */
+  let carriedTopic: string | null = null;
+  if (!input.topic?.trim()) {
+    try {
+      const meetingWeek = meetingWeekPreparing(monday.toISOString().slice(0, 10));
+      const { data: meeting } = await admin
+        .from("weekly_meetings")
+        .select("id")
+        .eq("iso_year", meetingWeek.isoYear)
+        .eq("iso_week", meetingWeek.isoWeek)
+        .maybeSingle();
+      if (meeting?.id) {
+        const { data: dictated } = await admin
+          .from("weekly_meeting_topics")
+          .select("topic")
+          .eq("meeting_id", meeting.id as string)
+          .eq("client_id", input.clientId)
+          .maybeSingle();
+        const topic = (dictated?.topic as string | null | undefined)?.trim() ?? "";
+        if (topic) carriedTopic = sanitizeText(topic, 300);
+      }
+    } catch (error) {
+      console.error("[fiche] report du sujet de réunion impossible", error);
+    }
+  }
+
   const { data: existing } = await admin
     .from("weekly_sheets")
     .select("id")
@@ -135,7 +179,7 @@ export async function createSheet(formData: FormData): Promise<SheetActionResult
       period_start: monday.toISOString().slice(0, 10),
       period_end: sunday.toISOString().slice(0, 10),
       networks: input.networks,
-      topic: input.topic ? sanitizeText(input.topic, 300) : null,
+      topic: input.topic?.trim() ? sanitizeText(input.topic, 300) : carriedTopic,
       status: "draft",
       community_manager_id: profile.id,
       created_by: profile.id,
@@ -210,5 +254,11 @@ export async function createSheet(formData: FormData): Promise<SheetActionResult
   }
 
   revalidatePath("/fiches");
-  return { ok: true, message: "Fiche créée.", sheetId: sheet.id };
+  // La réunion affiche désormais le sujet de la fiche : elle doit le relire.
+  revalidatePath("/reunion");
+  return {
+    ok: true,
+    message: carriedTopic ? "Fiche créée, sujet de la réunion reporté." : "Fiche créée.",
+    sheetId: sheet.id,
+  };
 }

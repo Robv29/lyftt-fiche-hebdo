@@ -70,5 +70,11 @@ export async function setSheetTopic(sheetId: string, topic: string): Promise<Top
   revalidatePath(`/fiches/${parsed.data.sheetId}`);
   // La production affiche le sujet dans son tableau : elle doit le relire.
   revalidatePath("/production");
+  /*
+   * La réunion du lundi écrit par cette même action, et son étape 2 affiche le
+   * sujet : sans cette ligne, l'animateur enregistrait puis relisait l'ancien
+   * texte au rafraîchissement suivant — et son avancement ne bougeait pas.
+   */
+  revalidatePath("/reunion");
   return { ok: true, message: cleaned ? "Sujet enregistré." : "Sujet effacé." };
 }

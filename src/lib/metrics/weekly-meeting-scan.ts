@@ -5,6 +5,12 @@ import { CLIENT_FORMULA_COLUMNS } from "@/lib/domain/client-formula";
 import { todayInParis } from "@/lib/domain/client-lifecycle";
 import { buildWeekHistory } from "@/lib/domain/history";
 import { latePublications, type LatePublicationRow } from "@/lib/domain/late-publications";
+import {
+  productionHistorySummary,
+  type ProductionHistoryInput,
+  type ProductionRequestStatus,
+} from "@/lib/domain/production-requests";
+import { ticketSlaSummary, type TicketSlaInput, type TicketSlaSummary } from "@/lib/domain/ticket-sla";
 import { MEDIA_FORMAT_LABELS, type MediaFormat, type SheetStatus } from "@/lib/domain/types";
 import { getTicketTypeDefinition, isServiceRequest, type TicketType } from "@/lib/domain/ticket-types";
 import { sendCutoffFor } from "@/lib/domain/weekly-advice";
@@ -15,11 +21,12 @@ import {
   weekEnd,
   type MeetingClientFacts,
   type MeetingCorrectionCount,
+  type MeetingPersonLoad,
   type MeetingShooting,
   type MeetingWeek,
 } from "@/lib/domain/weekly-meeting";
 import { sheetsToCreate, weekExpectation, type WeekExpectationRow } from "@/lib/domain/week-expectation";
-import { briefStateOf, readShootingBriefs } from "@/lib/internal/shooting-brief-read";
+import { briefStateOf, readShootingBriefs, type ShootingBriefDesk } from "@/lib/internal/shooting-brief-read";
 import { readShootings, type ShootingClient } from "@/lib/shootings/query";
 
 /**
@@ -54,7 +61,13 @@ export interface MeetingSubject {
   /** Fiche de la semaine préparée. Nulle quand elle reste à créer. */
   sheetId: string | null;
   sheetStatus: SheetStatus | null;
+  /** Le sujet écrit sur la fiche. C'est lui qui fait foi dès qu'elle existe. */
   topic: string | null;
+  /**
+   * Le sujet gardé sur la réunion, pour les semaines dont la fiche n'existe
+   * pas encore. `meetingTopicState` tranche entre les deux.
+   */
+  meetingTopic: string | null;
   /** Formats attendus, lus par le rythme vendu. */
   formats: MediaFormat[];
   formatLabels: string[];
@@ -84,14 +97,43 @@ export interface WeeklyMeetingScan {
   subjects: MeetingSubject[];
   /** Étape 3, par date. */
   shootings: MeetingShooting[];
+  /**
+   * Le délai de réponse de l'agence sur les corrections de la semaine passée.
+   *
+   * La règle complète existait déjà (`ticket-sla.ts` : dix heures ouvrées,
+   * 9 h-18 h, jours fériés) et la réunion ne l'appelait jamais. Elle est
+   * calculée ici parce que le `respondedAt` qu'elle réclame — l'envoi de la
+   * version corrigée — se lit sur les lignes déjà ramenées.
+   */
+  response: TicketSlaSummary;
+  /** La charge par personne, mesurée sur les commandes dues dans la semaine. */
+  load: MeetingPersonLoad[];
+  /**
+   * Les briefs des tournages de la semaine, lus une seule fois.
+   *
+   * Ils étaient lus **deux fois** par chargement : ici pour la complétude, et
+   * dans `weekly-meeting-read.ts` pour l'éditeur — le second échec étant
+   * avalé. Les deux pouvaient donc diverger : la clôture bloquait sur des
+   * briefs que l'écran déclarait illisibles, et le seul remède proposé était
+   * de sortir de l'onglet. Une lecture, une vérité.
+   */
+  briefs: ShootingBriefDesk[];
 }
 
 /** Statuts terminaux d'une envie : l'agence n'a plus rien à en faire. */
 const WISH_CLOSED_STATUSES = ["closed", "cancelled", "rejected", "approved_by_client"];
 
+/*
+ * `source_ticket_id` sur les versions : une seule colonne de plus, et elle
+ * débloque deux mesures que la réunion n'avait pas. Le délai de réponse se
+ * juge sur « la version corrigée est repartie chez le client » et non sur
+ * `resolved_at`, presque jamais renseigné (`ticket-sla.ts`) ; et les
+ * corrections renvoyées se comptent sur les mêmes lignes. Aucune requête
+ * supplémentaire.
+ */
 const SHEET_FIELDS = `id, client_id, iso_week, period_start, period_end, status, sent_to_client_at,
   approved_at, validation_deadline_at,
-  weekly_sheet_versions!weekly_sheet_versions_weekly_sheet_id_fkey ( version_number, sent_to_client_at ),
+  weekly_sheet_versions!weekly_sheet_versions_weekly_sheet_id_fkey ( version_number, sent_to_client_at, source_ticket_id ),
   client_message_dispatches ( template_type, sent_at ),
   weekly_sheet_items ( id, scheduled_date, scheduled_time, format, approval_status, published_at,
     is_cancelled, collaboration_handle, collaboration_done_at ),
@@ -105,16 +147,30 @@ const SHOOTING_KIND_LABELS: Record<string, string> = {
 
 const dayLabel = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
 
+/**
+ * Nombre de semaines lues pour les motifs de correction.
+ *
+ * Deux : celle qu'on passe en revue, et celle d'avant. C'est le minimum pour
+ * répondre à « ce motif revient-il chez ce client ? », et c'est honnête sur
+ * les volumes réels — deux tickets sur la seule semaine passée, un graphique à
+ * une barre. L'écran affiche ce `n`.
+ */
+export const MEETING_MOTIF_WEEKS = 2;
+
 export async function scanWeeklyMeeting(
   supabase: SupabaseClient,
   week: MeetingWeek,
   now: Date = new Date(),
+  /** La ligne de la réunion, quand elle existe : ses sujets y sont gardés. */
+  meetingId: string | null = null,
 ): Promise<WeeklyMeetingScan> {
   const reviewed = reviewedWeek(week.weekStart);
   const prepared = subjectWeek(week.weekStart);
+  // La semaine d'avant celle passée en revue : elle ne sert qu'à la répétition.
+  const earlier = reviewedWeek(reviewed.weekStart);
   const today = todayInParis(now);
 
-  const [clientRows, sheetRows, trackingRows, preparedRows, wishRows] = await Promise.all([
+  const [clientRows, sheetRows, trackingRows, preparedRows, wishRows, earlierSheetRows, orderRows, topicRows] = await Promise.all([
     unwrap(supabase
       .from("clients")
       .select(`id, name, is_active, weekly_sheet_alert, ${CLIENT_FORMULA_COLUMNS}`)
@@ -145,6 +201,51 @@ export async function scanWeeklyMeeting(
       .eq("ticket_type", "weekly_wish")
       .not("status", "in", `(${WISH_CLOSED_STATUSES.join(",")})`)
       .order("submitted_at", { ascending: true })),
+    /*
+     * La semaine d'avant, et uniquement pour la répétition des motifs : on ne
+     * lit que l'identifiant des fiches, les tickets viennent après. Rien de
+     * cette semaine-là n'est affiché comme une mesure — un motif isolé deux
+     * semaines plus tôt n'a aucune conséquence de production.
+     */
+    unwrap(supabase
+      .from("weekly_sheets")
+      .select("id, client_id")
+      .eq("iso_year", earlier.isoYear)
+      .eq("iso_week", earlier.isoWeek)),
+    /*
+     * La charge par personne : les commandes de production dues dans la
+     * semaine passée en revue. C'est la seule lecture vraiment nouvelle de ce
+     * lot, et elle répond à une demande explicite — « la charge par
+     * personne ». Elle est bornée par la RLS, ne porte aucun montant, et la
+     * mesure elle-même appartient à `production-requests.ts`.
+     */
+    unwrap(supabase
+      .from("production_requests")
+      .select("due_on, status, assigned_to, assigned_to_name, delivered_at, delivered_by, delivered_by_name")
+      .gte("due_on", reviewed.weekStart)
+      .lte("due_on", weekEnd(reviewed.weekStart))),
+    /*
+     * Les sujets gardés sur la réunion, pour les clients dont la fiche de la
+     * semaine préparée n'existe pas encore. Sans réunion — l'aperçu de la
+     * tâche planifiée —, il n'y a rien à lire.
+     */
+    meetingId
+      ? unwrap(supabase
+          .from("weekly_meeting_topics")
+          .select("client_id, topic")
+          .eq("meeting_id", meetingId))
+          /*
+           * Seule lecture rattrapée de ce scan, et pour une raison précise :
+           * la migration qui crée cette table est écrite mais pas appliquée.
+           * Tant qu'elle ne l'est pas, la réunion doit s'afficher — un sujet
+           * qu'on ne peut pas garder est un désagrément, un écran blanc le
+           * lundi à 9 h est une panne. L'écriture, elle, dit son échec.
+           */
+          .catch((error) => {
+            console.error("[réunion] sujets de réunion illisibles", error);
+            return [] as Record<string, unknown>[];
+          })
+      : Promise.resolve([] as Record<string, unknown>[]),
   ]);
 
   const clients = clientRows.map((row) => ({
@@ -181,6 +282,28 @@ export async function scanWeeklyMeeting(
     const list = ticketsBySheet.get(key) ?? [];
     list.push(ticket);
     ticketsBySheet.set(key, list);
+  }
+
+  /*
+   * Les motifs de la semaine d'avant, par client. Même filtre que ci-dessus —
+   * une envie ou un devis n'est pas une correction de notre travail — pour que
+   * « Texte ×2 puis ×3 » compare deux fois la même chose.
+   */
+  const earlierSheetIds = earlierSheetRows.map((row) => row.id as string);
+  const earlierTicketRows = earlierSheetIds.length > 0
+    ? await unwrap(supabase
+        .from("client_tickets")
+        .select("client_id, ticket_type")
+        .in("weekly_sheet_id", earlierSheetIds))
+    : [];
+  const earlierByClient = new Map<string, Map<string, number>>();
+  for (const ticket of earlierTicketRows) {
+    if (isServiceRequest(ticket.ticket_type as TicketType)) continue;
+    const clientId = ticket.client_id as string;
+    const label = getTicketTypeDefinition(ticket.ticket_type as TicketType).label;
+    const byLabel = earlierByClient.get(clientId) ?? new Map<string, number>();
+    byLabel.set(label, (byLabel.get(label) ?? 0) + 1);
+    earlierByClient.set(clientId, byLabel);
   }
 
   const trackingByClient = new Map<string, number>();
@@ -247,6 +370,19 @@ export async function scanWeeklyMeeting(
     const corrections: MeetingCorrectionCount[] = [...byType.entries()]
       .map(([label, count]) => ({ label, count }))
       .sort((first, second) => second.count - first.count || first.label.localeCompare(second.label, "fr"));
+    const correctionsBefore: MeetingCorrectionCount[] = [...(earlierByClient.get(client.id) ?? new Map()).entries()]
+      .map(([label, count]) => ({ label: label as string, count: count as number }))
+      .sort((first, second) => second.count - first.count || first.label.localeCompare(second.label, "fr"));
+
+    /*
+     * Les corrections reparties chez le client : une version au-delà de la
+     * première, effectivement envoyée. La donnée était lue et jetée — seul
+     * `assessment` était consommé.
+     */
+    const versions = (sheet?.weekly_sheet_versions ?? []) as unknown as RawVersion[];
+    const correctionsResent = versions
+      .filter((version) => version.version_number > 1 && Boolean(version.sent_to_client_at))
+      .length;
 
     const shootings = shootingEntries.filter((entry) =>
       entry.clientId === client.id
@@ -274,10 +410,16 @@ export async function scanWeeklyMeeting(
         : null,
       corrections,
       correctionsTotal: tickets.length,
+      correctionsBefore,
+      // Même population et même fenêtre que les non confirmées : les tranches
+      // de la barre s'additionnent.
+      confirmedPublications: late.confirmed,
+      publicationsNotSent: late.plannedNotSent,
       unconfirmedPublications: late.late.length,
       awaitingApproval: late.awaitingApproval,
       shootingsDelivered: shootings.filter((entry) => Boolean(entry.details?.deliveredOn)).length,
       shootingsPending: shootings.filter((entry) => !entry.details?.deliveredOn).length,
+      correctionsResent,
       trackingReportsToFill: trackingByClient.get(client.id) ?? 0,
       /*
        * Le verdict de la semaine vient de `buildWeekHistory`, qui est la règle
@@ -359,6 +501,10 @@ export async function scanWeeklyMeeting(
     wishesByClient.set(key, list);
   }
 
+  const meetingTopicByClient = new Map(
+    topicRows.map((row) => [row.client_id as string, (row.topic as string | null) ?? null]),
+  );
+
   const subjects: MeetingSubject[] = clients.flatMap((client) => {
     const expectation = weekExpectation(client, prepared.weekStart);
     if (expectation.kind !== "publish") return [];
@@ -369,11 +515,70 @@ export async function scanWeeklyMeeting(
       sheetId: toCreate.has(client.id) ? null : ((sheet?.id as string | undefined) ?? null),
       sheetStatus: (sheet?.status as SheetStatus | undefined) ?? null,
       topic: (sheet?.topic as string | null | undefined) ?? null,
+      meetingTopic: meetingTopicByClient.get(client.id) ?? null,
       formats: expectation.formats,
       formatLabels: expectation.formats.map((format) => MEDIA_FORMAT_LABELS[format]),
       wishes: wishesByClient.get(client.id) ?? [],
     }];
   });
+
+  /*
+   * Le délai de réponse de la semaine passée.
+   *
+   * `respondedAt` est le **premier envoi d'une version issue du ticket**, pas
+   * la clôture : la règle le dit, et `resolved_at` n'est presque jamais
+   * renseigné. Le rapprochement se fait sur `source_ticket_id`, exactement
+   * comme dans les indicateurs de l'agence — ni la règle ni le barème ne sont
+   * réécrits ici.
+   */
+  const answeredAt = new Map<string, string>();
+  for (const sheet of sheetRows) {
+    for (const version of ((sheet.weekly_sheet_versions ?? []) as unknown as RawVersion[])) {
+      const ticketId = version.source_ticket_id;
+      const sentAt = version.sent_to_client_at;
+      if (!ticketId || !sentAt) continue;
+      const known = answeredAt.get(ticketId);
+      if (!known || new Date(sentAt) < new Date(known)) answeredAt.set(ticketId, sentAt);
+    }
+  }
+  const slaTickets: TicketSlaInput[] = ticketRows
+    .filter((ticket) => !isServiceRequest(ticket.ticket_type as TicketType))
+    .flatMap((ticket) => {
+      const submittedAt = (ticket.submitted_at as string | null) ?? (ticket.created_at as string | null);
+      if (!submittedAt) return [];
+      return [{
+        submittedAt,
+        respondedAt: answeredAt.get(ticket.id as string) ?? (ticket.resolved_at as string | null) ?? null,
+      }];
+    });
+  const response = ticketSlaSummary(slaTickets, now);
+
+  /*
+   * La charge par personne : la mesure appartient à `production-requests.ts`,
+   * qui sait déjà qui répond d'une commande (confiée à, sinon livrée par) et
+   * ce que vaut une livraison. On n'en garde que les colonnes que la réunion
+   * montre — aucun montant n'existe sur cette table.
+   */
+  const orders: ProductionHistoryInput[] = orderRows.map((row) => ({
+    dueOn: String(row.due_on).slice(0, 10),
+    deliveredAt: (row.delivered_at as string | null) ?? null,
+    status: row.status as ProductionRequestStatus,
+    assignedToId: (row.assigned_to as string | null) ?? null,
+    assignedToName: (row.assigned_to_name as string | null) ?? null,
+    deliveredById: (row.delivered_by as string | null) ?? null,
+    deliveredByName: (row.delivered_by_name as string | null) ?? null,
+  }));
+  const load: MeetingPersonLoad[] = productionHistorySummary(orders, today).byPerson.map((person) => ({
+    key: person.key,
+    name: person.name ?? "Non renseigné",
+    orders: person.orders,
+    onTime: person.onTime,
+    late: person.late,
+    pending: person.pending,
+    overdue: person.overdue,
+    openActions: 0,
+    overdueActions: 0,
+  }));
 
   /*
    * Étape 3 : les tournages qui tombent dans la semaine de la réunion, y
@@ -427,7 +632,17 @@ export async function scanWeeklyMeeting(
     facts: facts.sort(byMeetingUrgency),
     subjects,
     shootings,
+    response,
+    load,
+    briefs: [...briefs.values()],
   };
+}
+
+/** Une version de fiche, telle que la requête la ramène. */
+interface RawVersion {
+  version_number: number;
+  sent_to_client_at: string | null;
+  source_ticket_id: string | null;
 }
 
 /** Une publication de la semaine passée, telle que la requête la ramène. */

@@ -1,0 +1,186 @@
+/**
+ * Le regroupement de la navigation interne : **une seule déclaration**.
+ *
+ * Le propriétaire a demandé « une réorganisation des onglets à gauche pour
+ * qu'on s'y retrouve plus facilement : trie-les, mets des sous-menus si
+ * besoin, dans l'ordre où on en a le plus besoin », puis « pour le
+ * regroupement, vois ce qui est le plus logique pour toi, le but c'est que ce
+ * soit facile ». Quatorze entrées à plat, dont deux paires d'icônes
+ * identiques, demandaient de relire la liste à chaque fois.
+ *
+ * ## Le critère retenu
+ *
+ * **Le moment de la journée où on en a besoin**, et non le domaine métier. Un
+ * classement par domaine range « Tickets clients » avec « Clients » ; or le
+ * matin, on ouvre les tickets et pas les fiches clients. Les sections vont
+ * donc du plus quotidien au plus occasionnel, et dans chacune l'ordre est
+ * celui du geste.
+ *
+ *   1. **Le quotidien** — ce qu'on ouvre tous les jours, la réunion en tête le
+ *      lundi : vue d'ensemble, réunion, planning, publications.
+ *   2. **La production** — ce qui attend un geste de quelqu'un : production,
+ *      tickets clients, shootings.
+ *   3. **Les clients** — ce qu'on consulte à propos d'un dossier : clients,
+ *      transmission, comptes rendus, implantations.
+ *   4. **Le pilotage** — ce qu'on regarde une fois par semaine ou par mois, et
+ *      l'administration : indicateurs, historique, budget, équipe.
+ *
+ * ## Deux règles tenues
+ *
+ * - **Rien ne se cache derrière un repli** : `sectionSummary` fait remonter
+ *   sur le titre d'une section la somme des compteurs et l'alerte la plus
+ *   grave de ses entrées, en nommant l'entrée d'origine. Une pastille qu'un
+ *   repli avale est une pastille qui ne sert plus à rien.
+ * - **Rien ne disparaît** : une entrée dont l'adresse n'est déclarée dans
+ *   aucune section tombe dans une dernière section plutôt que d'être perdue.
+ *   C'est le mode de défaillance à préférer quand on ajoute un écran et qu'on
+ *   oublie ce fichier.
+ *
+ * Le regroupement s'applique **après** le filtrage par rôle, qui reste dans la
+ * coquille : ce module ne crée aucune entrée, il ne fait que ranger celles
+ * qu'on lui donne. Aucun droit ne change — un rôle voit exactement ce qu'il
+ * voyait, rangé autrement.
+ *
+ * Module pur : ni réseau, ni base, ni `use client`.
+ */
+
+/** Une alerte d'entrée : sans nombre, c'est le « quand » qui presse. */
+export interface NavAlert {
+  label: string;
+  /** `decision` : rouge, un geste attendu. Sinon orange : une échéance approche. */
+  tone?: "decision";
+}
+
+export interface NavEntry {
+  href: string;
+  label: string;
+  icon: string;
+  badge?: number | null;
+  alert?: NavAlert | null;
+}
+
+export interface NavSection {
+  key: string;
+  label: string;
+  entries: NavEntry[];
+}
+
+/**
+ * Libellé court de la barre mobile.
+ *
+ * Il était calculé par `label.split(" ")[0]`, ce qui donnait « Vue », « Nos »,
+ * « Comptes » et « Corrections » — quatre libellés qui ne distinguent rien, et
+ * deux d'entre eux portent déjà la même icône. On les écrit.
+ */
+const SHORT_LABELS: Record<string, string> = {
+  "/": "Accueil",
+  "/reunion": "Réunion",
+  "/publications": "Publier",
+  "/fiches": "Planning",
+  "/production": "Prod",
+  "/retours": "Tickets",
+  "/shootings": "Shooting",
+  "/clients": "Clients",
+  "/transmission": "Transmis.",
+  "/comptes-rendus": "Bilans",
+  "/implantations": "Carte",
+  "/indicateurs": "Chiffres",
+  "/historique": "Histo.",
+  "/budget": "Budget",
+  "/utilisateurs": "Équipe",
+};
+
+export function navShortLabel(entry: NavEntry): string {
+  return SHORT_LABELS[entry.href] ?? entry.label.split(" ")[0]!;
+}
+
+/** Les sections, dans l'ordre d'affichage, et les adresses qu'elles portent. */
+export const NAV_SECTIONS: readonly { key: string; label: string; hrefs: readonly string[] }[] = [
+  { key: "quotidien", label: "Le quotidien", hrefs: ["/", "/reunion", "/fiches", "/publications"] },
+  { key: "production", label: "La production", hrefs: ["/production", "/retours", "/shootings"] },
+  { key: "clients", label: "Les clients", hrefs: ["/clients", "/transmission", "/comptes-rendus", "/implantations"] },
+  { key: "pilotage", label: "Pilotage", hrefs: ["/indicateurs", "/historique", "/budget", "/utilisateurs"] },
+];
+
+/** La section d'accueil des adresses non déclarées : rien ne se perd. */
+export const NAV_FALLBACK_SECTION = { key: "autres", label: "Le reste" };
+
+/**
+ * Range les entrées en sections, dans l'ordre déclaré.
+ *
+ * L'ordre **dans** une section est celui de la déclaration, pas celui de la
+ * liste reçue : c'est ce qui permet à la coquille de continuer à construire
+ * ses entrées dans l'ordre qui l'arrange. Une section sans entrée disparaît —
+ * un commercial ne doit pas voir « La production » vide.
+ */
+export function groupNavEntries(entries: readonly NavEntry[]): NavSection[] {
+  const byHref = new Map(entries.map((entry) => [entry.href, entry]));
+  const placed = new Set<string>();
+
+  const sections = NAV_SECTIONS.map((declaration) => {
+    const section: NavSection = { key: declaration.key, label: declaration.label, entries: [] };
+    for (const href of declaration.hrefs) {
+      const entry = byHref.get(href);
+      if (!entry) continue;
+      section.entries.push(entry);
+      placed.add(href);
+    }
+    return section;
+  }).filter((section) => section.entries.length > 0);
+
+  const rest = entries.filter((entry) => !placed.has(entry.href));
+  if (rest.length > 0) {
+    sections.push({ ...NAV_FALLBACK_SECTION, entries: rest });
+  }
+  return sections;
+}
+
+/**
+ * Ce qu'une section doit afficher quand elle est repliée.
+ *
+ * La somme des compteurs, et l'alerte la plus grave — `decision` (rouge) passe
+ * devant une échéance (orange). L'étiquette **nomme l'entrée d'origine** :
+ * sans elle, un point rouge sur « La production » serait inattribuable, alors
+ * que `.nav-dot` est rendu avec `role="img"` et son étiquette lue à voix
+ * haute.
+ */
+export function sectionSummary(section: NavSection): { badge: number; alert: NavAlert | null } {
+  let badge = 0;
+  let alert: NavAlert | null = null;
+
+  for (const entry of section.entries) {
+    badge += entry.badge ?? 0;
+    if (!entry.alert) continue;
+    const candidate: NavAlert = {
+      label: `${entry.label} : ${entry.alert.label}`,
+      tone: entry.alert.tone,
+    };
+    if (!alert || (candidate.tone === "decision" && alert.tone !== "decision")) alert = candidate;
+  }
+
+  return { badge, alert };
+}
+
+/**
+ * L'entrée qui correspond à l'adresse courante.
+ *
+ * `/` en égalité stricte, le reste par préfixe : sans cela, la vue d'ensemble
+ * serait active sur tous les écrans. Le préfixe couvre les sous-routes
+ * existantes — `/fiches/nouvelle`, `/budget/facturation`, `/reunion/{id}`,
+ * `/retours/{id}`, `/shootings/{id}`, `/clients/{id}`,
+ * `/historique/production` — et c'est aussi lui qui décide quelle section
+ * s'ouvre d'elle-même.
+ */
+export function isNavEntryActive(entry: NavEntry, pathname: string): boolean {
+  return entry.href === "/" ? pathname === "/" : pathname.startsWith(entry.href);
+}
+
+export function activeNavEntry(entries: readonly NavEntry[], pathname: string): NavEntry | null {
+  return entries.find((entry) => isNavEntryActive(entry, pathname)) ?? null;
+}
+
+/** La section de l'écran courant : elle s'ouvre d'elle-même. */
+export function activeSectionKey(sections: readonly NavSection[], pathname: string): string | null {
+  return sections.find((section) => section.entries.some((entry) => isNavEntryActive(entry, pathname)))?.key
+    ?? null;
+}

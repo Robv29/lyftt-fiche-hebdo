@@ -127,7 +127,13 @@ async function handle(request: NextRequest) {
 
   let scan;
   try {
-    scan = await scanWeeklyMeeting(admin, week, now);
+    /*
+     * L'identifiant de la réunion est passé au scan : sans lui, les sujets
+     * gardés sur la réunion — ceux des clients dont la fiche n'existe pas
+     * encore — ne seraient pas lus, et l'ordre du jour de 14 h annoncerait
+     * « sujet à écrire » pour des sujets déjà dictés le matin.
+     */
+    scan = await scanWeeklyMeeting(admin, week, now, meeting?.id ?? null);
   } catch (error) {
     /*
      * Une lecture partielle produirait un ordre du jour faux — « aucune
@@ -168,7 +174,8 @@ async function handle(request: NextRequest) {
     subjects: scan.subjects.map((subject) => ({
       clientName: subject.clientName,
       formatLabels: subject.formatLabels,
-      topic: subject.topic,
+      // Le sujet qui fait foi : la fiche si elle existe, la réunion sinon.
+      topic: subject.topic?.trim() || subject.meetingTopic,
       wishes: subject.wishes.length,
     })),
     shootings: scan.shootings,

@@ -1,10 +1,12 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { MeetingBlocker } from "@/lib/domain/weekly-meeting";
+import { Icon } from "@/components/Icon";
+import { SIGNAL_SCALE } from "@/lib/domain/meeting-signal";
+import { meetingClosing, type MeetingBlocker, type MeetingStatus } from "@/lib/domain/weekly-meeting";
 import { closeMeeting } from "./actions";
+import { useMeetingLive } from "./MeetingLive";
 
 /**
  * La clôture : un geste, et ce qui le retient.
@@ -12,25 +14,40 @@ import { closeMeeting } from "./actions";
  * Ce qui bloque est **dit avant le clic**, pas après : une personne qui appuie
  * sur « Clôturer » devant l'équipe et reçoit un refus cherche ensuite ce qui
  * manque dans trois blocs. Les motifs viennent de `meetingClosing`, la seule
- * règle de clôture — l'écran les affiche, il ne les recalcule pas. Les briefs
- * de shooting y ont ajouté les leurs sans que cet écran apprenne ce qu'est un
- * brief : il affiche un motif, et suit le lien que la règle lui donne.
+ * règle de clôture — l'écran les affiche, il ne les recalcule pas.
+ *
+ * **Deux corrections de ce lot.**
+ *
+ * 1. Le remède ne sort plus de l'onglet. Le motif pointait vers
+ *    `/shootings/{id}#brief`, alors que l'éditeur est sur cette page, quelques
+ *    centaines de pixels plus haut : c'était la dernière survivance du « va
+ *    sur la page shooting ». Il pointe maintenant sur le panneau, par une
+ *    ancre que le domaine donne.
+ * 2. La liste se met à jour sans rechargement : elle est rejouée côté
+ *    navigateur par la même règle pure, sur l'état vivant des briefs. Finir un
+ *    brief lève son motif sous les yeux de l'équipe.
  *
  * Le bouton reste cliquable quand rien ne bloque, et seulement là : l'action
  * serveur revérifie de son côté, parce qu'un écran n'est pas une barrière.
  */
 export function CloseMeeting({
   meetingId,
+  status,
   blockers,
   canClose,
 }: {
   meetingId: string;
+  status: MeetingStatus;
+  /** Les motifs calculés au chargement : le repli quand rien n'est vivant. */
   blockers: readonly MeetingBlocker[];
   canClose: boolean;
 }) {
   const router = useRouter();
+  const live = useMeetingLive();
   const [feedback, setFeedback] = useState<{ ok: boolean; message?: string } | null>(null);
   const [pending, startTransition] = useTransition();
+
+  const closing = live ? meetingClosing({ status, shootings: live.shootings }) : { canClose, blockers };
 
   return (
     <section className="section-card">
@@ -39,32 +56,40 @@ export function CloseMeeting({
           <p className="eyebrow">Clôture</p>
           <h2 className="mt-1 font-semibold">Terminer la réunion</h2>
         </div>
+        <span className={`badge gap-1 ${SIGNAL_SCALE[closing.canClose ? "ok" : "alert"].badge}`}>
+          <Icon name={SIGNAL_SCALE[closing.canClose ? "ok" : "alert"].icon} className="h-3.5 w-3.5"/>
+          {closing.canClose ? "Rien ne bloque" : "Un brief manque"}
+        </span>
       </div>
       <div className="space-y-3 px-5 py-4">
         <p className="text-sm leading-relaxed text-ink-soft">
           La clôture enregistre qui a clôturé et quand, puis envoie le compte rendu à l’équipe
-          interne — verdicts à suivre, actions et leurs responsables, sujets écrits, shootings de
-          la semaine. Les absents sauront ce qui a été décidé.
+          interne — verdicts posés, actions et leurs responsables, sujets écrits, shootings de la
+          semaine. Les absents sauront ce qui a été décidé. Ce qui n’a pas été traité ne bloque
+          pas : seuls les briefs de shooting retiennent la clôture.
         </p>
 
-        {blockers.length > 0 && (
-          <ul className="space-y-1 rounded-xl border border-state-changes/40 bg-state-changes/5 px-3 py-2.5">
-            {blockers.map((blocker) => (
-              <li key={blocker.message} className="text-xs leading-relaxed text-state-changes">
-                {blocker.message}
-                {/*
-                  Un motif sans lien se cherche. « Brief incomplet » devant
-                  l'équipe, un lundi à 9 h, doit s'ouvrir d'un clic sur le brief
-                  concerné — c'est le domaine qui donne l'adresse, pas cet écran.
-                */}
-                {blocker.href && (
-                  <>
-                    {" "}
-                    <Link href={blocker.href} className="font-semibold underline">
-                      Ouvrir le brief
-                    </Link>
-                  </>
-                )}
+        {closing.blockers.length > 0 && (
+          <ul className={`space-y-1.5 rounded-xl border px-3 py-2.5 ${SIGNAL_SCALE.alert.panel}`}>
+            {closing.blockers.map((blocker) => (
+              <li key={blocker.message} className={`flex items-start gap-1.5 text-sm leading-relaxed ${SIGNAL_SCALE.alert.text}`}>
+                <Icon name="warning" className="mt-0.5 h-4 w-4 shrink-0"/>
+                <span>
+                  {blocker.message}
+                  {/*
+                    L'ancre reste dans la page : le brief concerné s'ouvre d'un
+                    clic, sans quitter la réunion. C'est le domaine qui donne
+                    l'adresse, pas cet écran.
+                  */}
+                  {blocker.href && (
+                    <>
+                      {" "}
+                      <a href={blocker.href} className="font-semibold underline">
+                        Aller à ce brief
+                      </a>
+                    </>
+                  )}
+                </span>
               </li>
             ))}
           </ul>
@@ -74,7 +99,7 @@ export function CloseMeeting({
           <button
             type="button"
             className="btn-primary"
-            disabled={pending || !canClose}
+            disabled={pending || !closing.canClose}
             onClick={() => {
               startTransition(async () => {
                 const result = await closeMeeting(meetingId);
@@ -86,7 +111,7 @@ export function CloseMeeting({
             {pending ? "Clôture…" : "Clôturer et envoyer le compte rendu"}
           </button>
           {feedback?.message && (
-            <span role="status" className={`text-xs ${feedback.ok ? "text-state-approved" : "text-state-changes"}`}>
+            <span role="status" className={`text-xs ${feedback.ok ? SIGNAL_SCALE.ok.text : SIGNAL_SCALE.alert.text}`}>
               {feedback.message}
             </span>
           )}

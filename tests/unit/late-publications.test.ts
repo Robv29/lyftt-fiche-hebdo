@@ -109,8 +109,49 @@ describe("latePublications", () => {
     const result = view([row({ scheduledDate: TODAY })]);
     expect(result.late).toEqual([]);
     expect(result.awaitingApproval).toBe(0);
+    // Ni dans les sorties, ni dans les fiches jamais parties : le jour même
+    // n'entre dans aucun compte, c'est la fenêtre qui l'exclut.
+    expect(result.confirmed).toBe(0);
+    expect(result.plannedNotSent).toBe(0);
     expect(hasLatePublications(result)).toBe(false);
-    expect(Object.keys(result).sort()).toEqual(["awaitingApproval", "late", "since", "until"]);
+    expect(Object.keys(result).sort()).toEqual([
+      "awaitingApproval",
+      "confirmed",
+      "late",
+      "plannedNotSent",
+      "since",
+      "until",
+    ]);
+  });
+
+  it("répartit la population de la fenêtre en quatre tranches qui s'additionnent", () => {
+    /*
+     * C'est ce que la barre de la réunion affiche. Trois tranches comptées sur
+     * trois populations différentes ne veulent rien dire : le total doit valoir
+     * exactement les contenus actifs de la fenêtre, alerte comprise.
+     */
+    const rows = [
+      row({ id: "a", publishedAt: "2026-10-28T18:05:00Z" }),
+      row({ id: "b", publishedAt: "2026-10-29T18:05:00Z" }),
+      row({ id: "c" }),
+      row({ id: "d", approvalStatus: "pending" }),
+      row({ id: "e", sheetStatus: "draft" }),
+      // Hors population : annulé, alerte coupée, hors fenêtre.
+      row({ id: "f", isCancelled: true }),
+      row({ id: "g", alertEnabled: false }),
+      row({ id: "h", scheduledDate: "2026-10-10" }),
+    ];
+    const result = view(rows);
+    expect(result.confirmed).toBe(2);
+    expect(result.late.map((entry) => entry.id)).toEqual(["c"]);
+    expect(result.awaitingApproval).toBe(1);
+    expect(result.plannedNotSent).toBe(1);
+    expect(result.confirmed + result.late.length + result.awaitingApproval + result.plannedNotSent).toBe(5);
+  });
+
+  it("ne compte pas deux fois une sortie hors fenêtre", () => {
+    const result = view([row({ scheduledDate: "2026-10-10", publishedAt: "2026-10-10T18:05:00Z" })]);
+    expect(result.confirmed).toBe(0);
   });
 
   it("écarte aussi une date à venir, même si la requête l'a laissée passer", () => {

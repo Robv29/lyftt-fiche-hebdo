@@ -165,6 +165,19 @@ export interface LatePublicationsView extends LatePublicationWindow {
    * Comptés, jamais nommés — le geste n'est pas le même.
    */
   awaitingApproval: number;
+  /**
+   * Sorties et cochées, sur **la même population et la même fenêtre** que
+   * `late`. Compté ici et pas chez l'appelant : trois tranches d'une même barre
+   * qui ne portent pas sur la même population ne s'additionnent pas, et la
+   * barre mentirait sur ce qu'elle montre.
+   */
+  confirmed: number;
+  /**
+   * Programmées dans la fenêtre, pas sorties, sur une fiche qui n'est jamais
+   * partie chez le client. Ce n'est pas un retard de publication mais un retard
+   * de fiche : compté à part pour que la barre reste complète.
+   */
+  plannedNotSent: number;
 }
 
 function entry(row: LatePublicationRow): LatePublicationEntry {
@@ -206,13 +219,25 @@ export function latePublications(input: {
 
   const late: LatePublicationEntry[] = [];
   let awaitingApproval = 0;
+  let confirmed = 0;
+  let plannedNotSent = 0;
 
   for (const row of input.rows) {
-    if (row.publishedAt !== null) continue;
+    // D'abord la population et la fenêtre, ensuite seulement l'état : c'est ce
+    // qui permet de compter les sorties sur exactement le même ensemble.
     if (row.isCancelled) continue;
     if (!row.alertEnabled) continue;
-    if (!sheetReachedClient(row.sheetStatus)) continue;
     if (row.scheduledDate < window.since || row.scheduledDate > window.until) continue;
+
+    if (!sheetReachedClient(row.sheetStatus)) {
+      if (row.publishedAt === null) plannedNotSent += 1;
+      continue;
+    }
+
+    if (row.publishedAt !== null) {
+      confirmed += 1;
+      continue;
+    }
 
     if (!isItemApprovedByClient(row.approvalStatus)) {
       awaitingApproval += 1;
@@ -224,7 +249,7 @@ export function latePublications(input: {
 
   late.sort(byDateThenClient);
 
-  return { ...window, late, awaitingApproval };
+  return { ...window, late, awaitingApproval, confirmed, plannedNotSent };
 }
 
 /**

@@ -1,0 +1,170 @@
+import { describe, expect, it } from "vitest";
+import {
+  NAV_FALLBACK_SECTION,
+  NAV_SECTIONS,
+  activeNavEntry,
+  activeSectionKey,
+  groupNavEntries,
+  isNavEntryActive,
+  navShortLabel,
+  sectionSummary,
+  type NavEntry,
+} from "@/lib/domain/internal-nav";
+
+/*
+ * La navigation est passée de quatorze entrées à plat à quatre sections
+ * repliables. Deux règles ont été promises, et ce sont elles qu'on tient ici :
+ * rien ne se cache derrière un repli, et aucun droit ne change.
+ */
+
+function entry(href: string, overrides: Partial<NavEntry> = {}): NavEntry {
+  return {
+    href,
+    label: overrides.label ?? href,
+    icon: overrides.icon ?? "dashboard",
+    badge: overrides.badge ?? null,
+    alert: overrides.alert ?? null,
+  };
+}
+
+/** La liste de l'encadrement éditorial, telle que la coquille la construit. */
+const editorial = [
+  "/", "/reunion", "/publications", "/fiches", "/clients", "/transmission",
+  "/retours", "/production", "/comptes-rendus", "/shootings", "/indicateurs",
+  "/historique", "/implantations", "/budget", "/utilisateurs",
+].map((href) => entry(href));
+
+describe("le regroupement", () => {
+  it("range tout, et dans l'ordre déclaré, pas celui de la coquille", () => {
+    const sections = groupNavEntries(editorial);
+    expect(sections.map((section) => section.key)).toEqual(["quotidien", "production", "clients", "pilotage"]);
+    expect(sections[0].entries.map((item) => item.href)).toEqual(["/", "/reunion", "/fiches", "/publications"]);
+    expect(sections[1].entries.map((item) => item.href)).toEqual(["/production", "/retours", "/shootings"]);
+  });
+
+  it("ne perd aucune entrée : chaque adresse se retrouve une fois et une seule", () => {
+    const placed = groupNavEntries(editorial).flatMap((section) => section.entries.map((item) => item.href));
+    expect(placed.sort()).toEqual(editorial.map((item) => item.href).sort());
+  });
+
+  it("recueille une adresse non déclarée au lieu de la faire disparaître", () => {
+    /*
+     * Le mode de défaillance à préférer : quand on ajoutera un écran sans
+     * penser à ce fichier, son entrée restera atteignable.
+     */
+    const sections = groupNavEntries([entry("/"), entry("/nouvel-ecran")]);
+    const last = sections[sections.length - 1];
+    expect(last.key).toBe(NAV_FALLBACK_SECTION.key);
+    expect(last.entries.map((item) => item.href)).toEqual(["/nouvel-ecran"]);
+  });
+
+  it("ne montre aucune section vide : les rôles courts gardent une liste courte", () => {
+    // Le commercial : deux entrées, et aucune section « La production » vide.
+    const commercial = groupNavEntries([entry("/implantations"), entry("/clients")]);
+    expect(commercial.map((section) => section.key)).toEqual(["clients"]);
+    // La production : une seule entrée.
+    expect(groupNavEntries([entry("/production")]).map((section) => section.key)).toEqual(["production"]);
+  });
+
+  it("n'invente aucune entrée : le regroupement ne change aucun droit", () => {
+    /*
+     * `observer` voit la liste de l'encadrement privée de Réunion et de
+     * Transmission. Le regroupement doit rendre exactement cela.
+     */
+    const observer = editorial.filter((item) => !["/reunion", "/transmission"].includes(item.href));
+    const placed = groupNavEntries(observer).flatMap((section) => section.entries.map((item) => item.href));
+    expect(placed).not.toContain("/reunion");
+    expect(placed).not.toContain("/transmission");
+    expect(placed).toHaveLength(observer.length);
+  });
+
+  it("déclare chaque adresse dans une seule section", () => {
+    const all = NAV_SECTIONS.flatMap((section) => section.hrefs);
+    expect(new Set(all).size).toBe(all.length);
+  });
+});
+
+describe("la remontée des pastilles", () => {
+  it("additionne les compteurs et nomme l'entrée d'origine", () => {
+    const section = {
+      key: "production",
+      label: "La production",
+      entries: [
+        entry("/production", { label: "Production", badge: 4 }),
+        entry("/retours", { label: "Tickets clients", badge: 7 }),
+      ],
+    };
+    expect(sectionSummary(section).badge).toBe(11);
+  });
+
+  it("garde l'alerte la plus grave, et dit de quelle entrée elle vient", () => {
+    /*
+     * Un point rouge sur « La production » sans nom serait inattribuable : la
+     * pastille est rendue avec `role="img"` et son étiquette est lue à voix
+     * haute.
+     */
+    const summary = sectionSummary({
+      key: "production",
+      label: "La production",
+      entries: [
+        entry("/production", { label: "Production", alert: { label: "2 commandes à rendre demain" } }),
+        entry("/shootings", { label: "Shootings", alert: { label: "1 shooting à classer", tone: "decision" } }),
+      ],
+    });
+    expect(summary.alert).toEqual({ label: "Shootings : 1 shooting à classer", tone: "decision" });
+  });
+
+  it("ne remonte rien quand il n'y a rien", () => {
+    const summary = sectionSummary({ key: "clients", label: "Les clients", entries: [entry("/clients")] });
+    expect(summary).toEqual({ badge: 0, alert: null });
+  });
+});
+
+describe("l'écran courant", () => {
+  it("garde l'égalité stricte pour la vue d'ensemble", () => {
+    expect(isNavEntryActive(entry("/"), "/")).toBe(true);
+    expect(isNavEntryActive(entry("/"), "/fiches")).toBe(false);
+  });
+
+  it("reconnaît les sous-routes existantes, et ouvre leur section", () => {
+    const sections = groupNavEntries(editorial);
+    for (const [pathname, key] of [
+      ["/fiches/nouvelle", "quotidien"],
+      ["/reunion/42", "quotidien"],
+      ["/retours/7", "production"],
+      ["/shootings/9", "production"],
+      ["/clients/3", "clients"],
+      ["/budget/facturation", "pilotage"],
+      ["/historique/production", "pilotage"],
+    ] as const) {
+      expect(activeSectionKey(sections, pathname)).toBe(key);
+    }
+  });
+
+  it("rend l'entrée à plat, pour le titre de la barre du haut", () => {
+    expect(activeNavEntry(editorial, "/fiches/nouvelle")?.href).toBe("/fiches");
+    expect(activeNavEntry(editorial, "/inconnu")).toBeNull();
+  });
+});
+
+describe("les libellés courts de la barre mobile", () => {
+  it("ne laisse plus deux entrées porter le même mot", () => {
+    /*
+     * `label.split(" ")[0]` donnait « Vue », « Nos », « Comptes » et
+     * « Corrections » — et deux de ces entrées portent déjà la même icône.
+     */
+    const shorts = editorial.map((item) => navShortLabel({ ...item, label: longLabel(item.href) }));
+    expect(new Set(shorts).size).toBe(shorts.length);
+    expect(shorts.every((short) => short.length <= 9)).toBe(true);
+  });
+});
+
+function longLabel(href: string): string {
+  const labels: Record<string, string> = {
+    "/": "Vue d’ensemble",
+    "/comptes-rendus": "Comptes rendus",
+    "/implantations": "Nos implantations",
+    "/retours": "Tickets clients",
+  };
+  return labels[href] ?? href;
+}

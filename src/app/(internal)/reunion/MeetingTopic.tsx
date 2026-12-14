@@ -1,0 +1,153 @@
+"use client";
+
+import { useRef, useState, useTransition } from "react";
+import { Icon } from "@/components/Icon";
+import { SIGNAL_SCALE } from "@/lib/domain/meeting-signal";
+import { meetingTopicState } from "@/lib/domain/weekly-meeting";
+import { setSheetTopic } from "../fiches/topic-actions";
+import { setMeetingTopic } from "./actions";
+import { useMeetingLive } from "./MeetingLive";
+
+/**
+ * Le sujet de la semaine, écrit **sous le nom du client, sans bouger**.
+ *
+ * Le propriétaire a décrit le défaut mot pour mot : « ouvre juste une pop-up
+ * qui permet de ne pas quitter la page et surtout de ne pas quitter l'endroit
+ * sur lequel on est […] presque d'écrire à l'intérieur du sujet de la semaine,
+ * au lieu de donner un lien interne. »
+ *
+ * Alors ce n'est **ni une pop-up ni un lien** : c'est le champ, à sa place.
+ * Une fenêtre modale aurait mieux valu qu'un lien, mais elle reste un
+ * déplacement — et surtout le lundi matin, la fenêtre d'invitation à la
+ * réunion est déjà montée : le motif de modale de la maison impose une seule
+ * fenêtre à la fois (`useModalChrome`), deux ouvertes laissant la page non
+ * défilable. Un champ en place ne quitte rien, par construction.
+ *
+ * **Un seul champ, deux destinations, et c'est la règle qui tranche.**
+ * `meetingTopicState` dit laquelle fait foi : la fiche dès qu'elle existe, la
+ * réunion tant qu'elle reste à créer — auquel cas le sujet sera reporté sur la
+ * fiche à sa création. L'écran ne choisit pas, il obéit, et il dit où ça
+ * s'écrit. C'était le trou : un client sans fiche n'avait **aucun** endroit où
+ * écrire, et lundi prochain c'est le cas de tous.
+ *
+ * **Aucun bouton « enregistrer ».** On écrit, on passe au client suivant,
+ * c'est enregistré — comme le verdict et la note d'équipe. Le retour est dit,
+ * parce qu'un enregistrement silencieux ne s'apprend pas.
+ */
+export function MeetingTopic({
+  meetingId,
+  clientId,
+  isoWeek,
+  sheetId,
+  sheetTopic,
+  sheetEditable,
+  meetingTopic,
+  readOnly = false,
+}: {
+  meetingId: string;
+  clientId: string;
+  /** Semaine préparée : elle se dit, pour qu'on sache sur quoi on écrit. */
+  isoWeek: number;
+  /** Nul quand la fiche de la semaine préparée reste à créer. */
+  sheetId: string | null;
+  sheetTopic: string | null;
+  /** `canEditSheetTopic` sur le statut de la fiche. */
+  sheetEditable: boolean;
+  meetingTopic: string | null;
+  readOnly?: boolean;
+}) {
+  const live = useMeetingLive();
+  const state = meetingTopicState({
+    sheetExists: Boolean(sheetId),
+    sheetTopic,
+    sheetEditable,
+    meetingTopic,
+  });
+
+  const [topic, setTopic] = useState(state.value);
+  const saved = useRef(state.value);
+  const [feedback, setFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const locked = readOnly || state.readOnly;
+
+  const save = () => {
+    const next = topic.trim();
+    if (next === saved.current.trim()) return;
+    startTransition(async () => {
+      /*
+       * L'action dépend de qui fait foi, et de rien d'autre : la fiche par
+       * l'action du planning, la réunion par la sienne. Aucune des deux ne
+       * décide — elles écrivent là où la règle les envoie.
+       */
+      const result = state.authority === "sheet" && sheetId
+        ? await setSheetTopic(sheetId, next)
+        : await setMeetingTopic({ meetingId, clientId, topic: next });
+
+      if (result.ok) {
+        saved.current = next;
+        live?.reportTopic(clientId, next.length > 0);
+        setFeedback({ ok: true, message: next ? "Enregistré." : "Effacé." });
+      } else {
+        setFeedback({ ok: false, message: result.message ?? "Enregistrement impossible." });
+      }
+    });
+  };
+
+  if (locked) {
+    return (
+      <div className="rounded-xl border border-line bg-canvas px-3 py-2.5">
+        <p className="eyebrow">Sujet · semaine {isoWeek}</p>
+        <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-ink-soft">
+          {state.value || "Aucun sujet noté."}
+        </p>
+        {state.notice && <p className="mt-1 text-xs text-ink-faint">{state.notice}</p>}
+      </div>
+    );
+  }
+
+  const empty = saved.current.trim().length === 0;
+  const style = SIGNAL_SCALE[empty ? "watch" : "ok"];
+
+  return (
+    <div className={`rounded-xl border px-3 py-2.5 ${empty ? style.panel : "border-line bg-canvas"}`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <label className="eyebrow" htmlFor={`sujet-${clientId}`}>
+          Sujet · semaine {isoWeek}
+        </label>
+        <span className={`badge gap-1 ${style.badge}`}>
+          <Icon name={style.icon} className="h-3 w-3"/>
+          {state.authority === "meeting" ? "gardé sur la réunion" : "écrit sur la fiche"}
+        </span>
+      </div>
+      <textarea
+        id={`sujet-${clientId}`}
+        rows={2}
+        maxLength={300}
+        className="field mt-1.5 bg-white text-sm"
+        placeholder="Ce qu’on raconte cette semaine. Ex. lancement de la carte d’hiver, mise en avant de la terrasse chauffée."
+        value={topic}
+        onChange={(event) => setTopic(event.target.value)}
+        onBlur={save}
+      />
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+        {state.notice && <p className="text-xs leading-relaxed text-ink-faint">{state.notice}</p>}
+        {pending && <p className="text-xs text-ink-faint">Enregistrement…</p>}
+        {!pending && feedback && (
+          <p
+            role="status"
+            className={`flex items-center gap-1 text-xs ${feedback.ok ? SIGNAL_SCALE.ok.text : SIGNAL_SCALE.alert.text}`}
+          >
+            <Icon name={feedback.ok ? "check" : "warning"} className="h-3 w-3"/>
+            {feedback.message}
+          </p>
+        )}
+      </div>
+      {state.superseded && (
+        <p className="mt-1 text-xs leading-relaxed text-state-progress">
+          Dicté en réunion et non repris sur la fiche : « {state.superseded} ». C’est la fiche qui fait foi.
+        </p>
+      )}
+    </div>
+  );
+}

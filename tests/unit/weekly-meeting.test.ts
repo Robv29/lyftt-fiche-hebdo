@@ -15,13 +15,20 @@ import {
   meetingAlertActive,
   meetingClientHeadline,
   meetingClosing,
+  meetingClientWeight,
   meetingEscalatesAt,
   meetingOpensAt,
+  meetingProgress,
+  meetingReviewStats,
+  meetingShootingAnchor,
   meetingShootingBriefLabel,
   meetingStep,
+  meetingTopicState,
+  meetingWeekPreparing,
   meetingTotals,
   meetingTotalsLine,
   meetingWeek,
+  repeatedClientCorrections,
   reviewedWeek,
   shootingBriefHref,
   shootingsBlockingClosure,
@@ -57,10 +64,14 @@ function facts(overrides: Partial<MeetingClientFacts> = {}): MeetingClientFacts 
       : overrides.sheet,
     corrections: overrides.corrections ?? [],
     correctionsTotal: overrides.correctionsTotal ?? 0,
+    correctionsBefore: overrides.correctionsBefore ?? [],
+    confirmedPublications: overrides.confirmedPublications ?? 0,
+    publicationsNotSent: overrides.publicationsNotSent ?? 0,
     unconfirmedPublications: overrides.unconfirmedPublications ?? 0,
     awaitingApproval: overrides.awaitingApproval ?? 0,
     shootingsDelivered: overrides.shootingsDelivered ?? 0,
     shootingsPending: overrides.shootingsPending ?? 0,
+    correctionsResent: overrides.correctionsResent ?? 0,
     trackingReportsToFill: overrides.trackingReportsToFill ?? 0,
     assessment: overrides.assessment === undefined ? { lyftt: [], client: [], clean: true } : overrides.assessment,
   };
@@ -185,7 +196,7 @@ describe("les étapes", () => {
      * l'équipe mènerait la réunion depuis un message qui décrit l'ancien écran.
      */
     const shootings = meetingStep("shootings");
-    expect(shootings.says.join(" ")).toContain("brief de chaque shooting se remplit ici");
+    expect(shootings.says.join(" ")).toContain("brief de chaque shooting se remplit dans la réunion");
     expect(shootings.says.join(" ")).toContain("empêche de clôturer");
     expect(MEETING_STEPS.some((step) => step.purpose.includes("à venir"))).toBe(false);
   });
@@ -213,38 +224,32 @@ describe("le verdict", () => {
 });
 
 describe("la clôture", () => {
-  it("refuse tant qu'un client passé en revue n'a pas de verdict", () => {
-    const closing = meetingClosing({
-      status: "en_cours",
-      reviews: [
-        review({ clientId: "c1", clientName: "Alpha", verdict: "ca_roule" }),
-        review({ clientId: "c2", clientName: "Bêta" }),
-      ],
-      shootings: [],
-    });
-    expect(closing.canClose).toBe(false);
-    expect(closing.blockers).toHaveLength(1);
-    expect(closing.blockers[0].step).toBe("semaine_passee");
-    expect(closing.blockers[0].message).toContain("Bêta");
+  /*
+   * Le verdict par client bloquait la clôture. Le propriétaire a tranché :
+   * « on n'est pas obligé de tout traiter pendant la réunion », et les
+   * chiffres lui donnent raison — 37 clients actifs entrent à l'étape 1, dont
+   * 22 sans aucune fiche la semaine passée. Les deux tests qui exigeaient un
+   * verdict étaient écrits pour être retournés : les voici.
+   */
+  it("ne retient plus la clôture sur un verdict manquant", () => {
+    const closing = meetingClosing({ status: "en_cours", shootings: [] });
+    expect(closing.canClose).toBe(true);
+    expect(closing.blockers).toEqual([]);
   });
 
-  it("accepte quand chaque client a son verdict", () => {
-    const closing = meetingClosing({
-      status: "en_cours",
-      reviews: [review({ verdict: "probleme", note: "fiche partie lundi" })],
-      shootings: [shooting()],
-    });
+  it("accepte quand les briefs de la semaine sont complets", () => {
+    const closing = meetingClosing({ status: "en_cours", shootings: [shooting()] });
     expect(closing.canClose).toBe(true);
     expect(closing.blockers).toEqual([]);
   });
 
   it("ne bloque pas sur les sujets : un lundi matin, tous ne sont pas arrêtés", () => {
-    const closing = meetingClosing({ status: "a_remplir", reviews: [], shootings: [] });
+    const closing = meetingClosing({ status: "a_remplir", shootings: [] });
     expect(closing.canClose).toBe(true);
   });
 
   it("refuse de clôturer deux fois", () => {
-    const closing = meetingClosing({ status: "cloturee", reviews: [], shootings: [] });
+    const closing = meetingClosing({ status: "cloturee", shootings: [] });
     expect(closing.canClose).toBe(false);
     expect(closing.blockers[0].message).toContain("déjà clôturée");
   });
@@ -265,7 +270,7 @@ describe("la clôture", () => {
     expect(shootingsBlockingClosure([incomplet])).toHaveLength(1);
     expect(shootingsBlockingClosure([shooting({ briefComplete: true })])).toEqual([]);
 
-    const closing = meetingClosing({ status: "en_cours", reviews: [], shootings: [incomplet] });
+    const closing = meetingClosing({ status: "en_cours", shootings: [incomplet] });
     expect(closing.canClose).toBe(false);
     expect(closing.blockers).toHaveLength(1);
     expect(closing.blockers[0].step).toBe("shootings");
@@ -274,7 +279,13 @@ describe("la clôture", () => {
     expect(closing.blockers[0].message).toContain("téléphone de l’interlocuteur");
     expect(closing.blockers[0].message).toContain("il en manque 3");
     // Et il porte le lien vers le brief : on ne le cherche pas devant l'équipe.
-    expect(closing.blockers[0].href).toBe(shootingBriefHref("l1"));
+    /*
+     * L'adresse reste DANS la page : le panneau du brief est quelques
+     * centaines de pixels plus haut. Renvoyer sur `/shootings/{id}#brief`
+     * était la dernière survivance du « va sur la page shooting ».
+     */
+    expect(closing.blockers[0].href).toBe(meetingShootingAnchor("l1"));
+    expect(shootingBriefHref("l1")).toBe("/shootings/l1#brief");
   });
 
   it("ne réclame pas de brief pour un tournage annulé", () => {
@@ -282,7 +293,7 @@ describe("la clôture", () => {
     // un fait consigné sur la fiche, pas une appréciation.
     const annule = shooting({ cancelled: true, briefComplete: false, briefMissing: ["Brief non ouvert."] });
     expect(shootingsBlockingClosure([annule])).toEqual([]);
-    expect(meetingClosing({ status: "en_cours", reviews: [], shootings: [annule] }).canClose).toBe(true);
+    expect(meetingClosing({ status: "en_cours", shootings: [annule] }).canClose).toBe(true);
   });
 
   it("dit l'état du brief en une ligne, pour les mails et la clôture", () => {
@@ -314,7 +325,14 @@ describe("les faits de la semaine passée", () => {
     expect(line).toContain("2 corrections (Modifier le texte ×2)");
     expect(line).toContain("3 publications non confirmées");
     expect(line).toContain("1 shooting à livrer");
-    expect(line).toContain("1 compte rendu à remplir");
+    /*
+     * Les comptes rendus de suivi mensuel sortent de la phrase : administratif
+     * mensuel, pas production de la semaine. Le champ reste mesuré pour
+     * l'e-mail et les totaux, mais il ne pèse plus dans la réunion.
+     */
+    expect(line).not.toContain("compte rendu");
+    // Les shootings livrés non plus : un constat sans décision attachée.
+    expect(meetingClientHeadline(facts({ shootingsDelivered: 2 }))).not.toContain("livré");
   });
 
   it("distingue l'absence de fiche de la fiche jamais envoyée", () => {
@@ -488,5 +506,213 @@ describe("à qui part le compte rendu", () => {
     expect(MEETING_MINUTES_ROLES).toContain("graphic_designer");
     expect(MEETING_MINUTES_ROLES).not.toContain("commercial");
     expect(MEETING_MINUTES_ROLES).not.toContain("observer");
+  });
+});
+
+describe("le fil d'avancement", () => {
+  it("mesure les trois étapes à parts égales, et dit laquelle retient la clôture", () => {
+    /*
+     * Une étape facultative compte dans la barre : elle mesure le travail de
+     * la réunion, pas la permission de clore. Et l'unique shooting ne doit pas
+     * être écrasé par trente-sept verdicts : chaque étape vaut un tiers.
+     */
+    const progress = meetingProgress({
+      status: "en_cours",
+      verdicts: { done: 1, total: 4 },
+      topics: { done: 2, total: 2 },
+      shootings: [shooting({ briefComplete: false, briefMissing: ["Heure d’arrivée."] })],
+    });
+
+    expect(progress.steps.map((step) => step.percentage)).toEqual([25, 100, 0]);
+    expect(progress.percentage).toBe(42);
+    expect(progress.steps[0].blocking).toBe(false);
+    expect(progress.steps[1].blocking).toBe(false);
+    expect(progress.steps[2].blocking).toBe(true);
+    expect(progress.steps[0].remaining).toContain("facultatif");
+    expect(progress.steps[2].remaining).toContain("retient la clôture");
+    expect(progress.canClose).toBe(false);
+  });
+
+  it("compte une étape sans rien d'attendu comme faite, et ne réclame rien", () => {
+    const progress = meetingProgress({
+      status: "a_remplir",
+      verdicts: { done: 0, total: 0 },
+      topics: { done: 0, total: 0 },
+      shootings: [],
+    });
+    expect(progress.percentage).toBe(100);
+    expect(progress.steps.every((step) => step.remaining === "")).toBe(true);
+    expect(progress.canClose).toBe(true);
+  });
+
+  it("ne compte pas un tournage annulé parmi les briefs attendus", () => {
+    const progress = meetingProgress({
+      status: "en_cours",
+      verdicts: { done: 0, total: 0 },
+      topics: { done: 0, total: 0 },
+      shootings: [shooting({ cancelled: true, briefComplete: false })],
+    });
+    expect(progress.steps[2].total).toBe(0);
+    expect(progress.canClose).toBe(true);
+  });
+});
+
+describe("le sujet de la semaine : laquelle fait foi", () => {
+  it("garde le sujet sur la réunion tant que la fiche n'existe pas, et le dit reporté", () => {
+    /*
+     * Le cas que le propriétaire refuse : lundi prochain, AUCUNE fiche
+     * n'existe sur la semaine préparée. Il faut un endroit où écrire.
+     */
+    const state = meetingTopicState({
+      sheetExists: false,
+      sheetTopic: null,
+      sheetEditable: true,
+      meetingTopic: "Carte d'hiver",
+    });
+    expect(state.authority).toBe("meeting");
+    expect(state.value).toBe("Carte d'hiver");
+    expect(state.carriedOver).toBe(true);
+    expect(state.readOnly).toBe(false);
+    expect(state.notice).toContain("reporté");
+  });
+
+  it("donne la main à la fiche dès qu'elle existe", () => {
+    const state = meetingTopicState({
+      sheetExists: true,
+      sheetTopic: "Terrasse chauffée",
+      sheetEditable: true,
+      meetingTopic: "Carte d'hiver",
+    });
+    expect(state.authority).toBe("sheet");
+    expect(state.value).toBe("Terrasse chauffée");
+    expect(state.carriedOver).toBe(false);
+    // La consigne écartée est dite, jamais perdue en silence.
+    expect(state.superseded).toBe("Carte d'hiver");
+  });
+
+  it("préremplit la fiche encore vide avec ce qui a été dicté, sans concurrence", () => {
+    const state = meetingTopicState({
+      sheetExists: true,
+      sheetTopic: null,
+      sheetEditable: true,
+      meetingTopic: "Carte d'hiver",
+    });
+    expect(state.authority).toBe("sheet");
+    expect(state.value).toBe("Carte d'hiver");
+    expect(state.superseded).toBeNull();
+    expect(state.notice).toContain("fiche");
+  });
+
+  it("ferme la porte sur une fiche refusée ou périmée", () => {
+    const state = meetingTopicState({
+      sheetExists: true,
+      sheetTopic: "Carte d'hiver",
+      sheetEditable: false,
+      meetingTopic: null,
+    });
+    expect(state.readOnly).toBe(true);
+    expect(state.carriedOver).toBe(false);
+    expect(state.notice).toContain("plus modifiable");
+  });
+
+  it("retrouve la réunion qui a préparé une fiche : l'inverse exact de subjectWeek", () => {
+    const meeting = meetingWeek(new Date("2026-12-14T09:00:00Z"));
+    const prepared = subjectWeek(meeting.weekStart);
+    expect(meetingWeekPreparing(prepared.weekStart)).toEqual(meeting);
+  });
+});
+
+describe("ce qui revient d'une semaine sur l'autre", () => {
+  it("ne retient que les motifs présents les deux semaines, et dit les deux comptes", () => {
+    const repeats = repeatedClientCorrections(facts({
+      corrections: [{ label: "Modifier le texte", count: 3 }, { label: "Hashtags", count: 1 }],
+      correctionsBefore: [{ label: "Modifier le texte", count: 2 }],
+    }));
+    expect(repeats).toEqual([{ label: "Modifier le texte", now: 3, before: 2 }]);
+  });
+
+  it("pèse plus lourd qu'une correction isolée dans l'ordre de passage", () => {
+    const repeating = facts({
+      clientId: "c1",
+      corrections: [{ label: "Modifier le texte", count: 1 }],
+      correctionsTotal: 1,
+      correctionsBefore: [{ label: "Modifier le texte", count: 1 }],
+    });
+    const isolated = facts({ clientId: "c2", correctionsTotal: 4 });
+    expect(meetingClientWeight(repeating)).toBeGreaterThan(meetingClientWeight(isolated));
+  });
+
+  it("ne fait plus peser les comptes rendus de suivi mensuel", () => {
+    expect(meetingClientWeight(facts({ trackingReportsToFill: 5 })))
+      .toBe(meetingClientWeight(facts()));
+  });
+});
+
+describe("les chiffres qui servent à décider", () => {
+  const stats = () => meetingReviewStats(
+    [
+      facts({
+        clientId: "c1",
+        clientName: "Alpha",
+        sheet: { id: "s1", sentAt: "2026-12-04T10:00:00Z", sentOnTime: true, approved: true },
+        corrections: [{ label: "Modifier le texte", count: 2 }],
+        correctionsTotal: 2,
+        correctionsBefore: [{ label: "Modifier le texte", count: 1 }],
+        correctionsResent: 1,
+        confirmedPublications: 3,
+        unconfirmedPublications: 1,
+        awaitingApproval: 2,
+      }),
+      facts({ clientId: "c2", clientName: "Bêta", sheet: null }),
+    ],
+    {
+      load: [{
+        key: "p1", name: "Théo", orders: 2, onTime: 1, late: 1, pending: 0, overdue: 0,
+        openActions: 0, overdueActions: 0,
+      }],
+      openActions: [
+        action({ id: "a1", ownerId: "p1", ownerName: "Théo", dueOn: "2026-12-10" }),
+        // Sans responsable : le fixture par défaut en met un, on le retire ici.
+        { ...action({ id: "a2" }), ownerId: null, ownerName: null, dueOn: null },
+        action({ id: "a3", ownerId: "p1", ownerName: "Théo", status: "faite", dueOn: "2026-12-10" }),
+      ],
+      today: "2026-12-14",
+      motifWeeks: 2,
+    },
+  );
+
+  it("additionne le rythme de la semaine sans perdre son dénominateur", () => {
+    expect(stats()).toMatchObject({
+      clients: 2,
+      sheetsOnTime: 1,
+      sheetsMissing: 1,
+      sheetsLate: 0,
+      publicationsConfirmed: 3,
+      publicationsUnconfirmed: 1,
+      publicationsAwaiting: 2,
+      correctionsTotal: 2,
+      correctionsResent: 1,
+      motifWeeks: 2,
+    });
+  });
+
+  it("compare chaque motif aux deux semaines lues", () => {
+    expect(stats().motifs).toEqual([{ label: "Modifier le texte", now: 2, before: 1 }]);
+    expect(stats().repeats).toEqual([
+      { clientName: "Alpha", repeats: [{ label: "Modifier le texte", now: 2, before: 1 }] },
+    ]);
+  });
+
+  it("pose les actions ouvertes sur la même ligne que les commandes, et ignore les faites", () => {
+    const load = stats().load;
+    const theo = load.find((person) => person.key === "p1")!;
+    expect(theo).toMatchObject({ orders: 2, openActions: 1, overdueActions: 1 });
+    // « Non renseigné » existe, et ferme la liste.
+    expect(load[load.length - 1].key).toBeNull();
+  });
+
+  it("ne cite aucun montant, et n'importe aucune mesure du tableau de bord", () => {
+    const serialized = JSON.stringify(stats());
+    expect(serialized).not.toMatch(/€|euro|budget|satisfaction|health/i);
   });
 });

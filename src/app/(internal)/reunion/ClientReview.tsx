@@ -1,15 +1,20 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
+import { Icon } from "@/components/Icon";
+import { todayInParis } from "@/lib/domain/client-lifecycle";
+import { SIGNAL_SCALE, type SignalLevel } from "@/lib/domain/meeting-signal";
 import {
   MEETING_VERDICTS,
   MEETING_VERDICT_LABELS,
   meetingClientHeadline,
+  repeatedClientCorrections,
   verdictCallsForAction,
   type MeetingClientReview,
   type MeetingVerdict,
 } from "@/lib/domain/weekly-meeting";
 import { createMeetingAction, setClientVerdict } from "./actions";
+import { useMeetingLive } from "./MeetingLive";
 
 /**
  * La ligne d'un client dans la revue de la semaine passée.
@@ -17,32 +22,30 @@ import { createMeetingAction, setClientVerdict } from "./actions";
  * **Les faits sont déjà là.** C'est la décision qui a présidé à cet écran : une
  * page blanche ne se remplit jamais, et la réunion de 9 h ne dure pas assez
  * longtemps pour qu'on aille chercher les chiffres ailleurs. Fiche partie à
- * temps ou non, corrections et leur type, publications non confirmées,
- * shootings livrés, comptes rendus en attente : tout est lu dans les données
- * réelles, par les modules qui possèdent déjà ces mesures.
+ * temps ou non, corrections et leur type, publications non confirmées : tout
+ * est lu dans les données réelles, par les modules qui possèdent déjà ces
+ * mesures.
  *
  * Il ne reste donc à l'animateur qu'un geste — le verdict — et, s'il sert, une
  * phrase. Trois boutons plutôt qu'une liste déroulante : on les touche en
- * parlant, sans quitter la liste des yeux.
+ * parlant, sans quitter la liste des yeux. Les trois couleurs viennent de
+ * l'échelle unique (`meeting-signal.ts`), et chaque bouton porte son mot : la
+ * teinte ambre était jusqu'ici codée en dur faute de jeton, et l'état ne se
+ * disait que par la couleur.
  *
- * Un « problème » ouvre le formulaire d'action juste en dessous, et pas
- * ailleurs : c'est le moment où quelqu'un dit ce qu'il faut faire, et une
- * action qu'on ira saisir plus bas est une action qu'on ne saisira pas.
+ * **Le verdict est facultatif depuis ce lot** — il ne retient plus la clôture.
+ * Sur trente-sept clients actifs dont vingt-deux sans aucune fiche la semaine
+ * passée, l'exiger revenait à faire cliquer trente-sept fois pour pouvoir
+ * clore. L'écran le dit, et le compte rendu se contente de ce qui a été posé.
+ *
+ * **L'enregistrement se voit.** Le verdict partait au clic sans un mot ; seul
+ * l'échec parlait. Il dit maintenant « enregistré », comme la note d'équipe.
  */
 
-const VERDICT_STYLES: Record<MeetingVerdict, { on: string; off: string }> = {
-  ca_roule: {
-    on: "bg-state-approved text-white",
-    off: "bg-canvas text-ink-soft hover:bg-state-approved/10",
-  },
-  a_surveiller: {
-    on: "bg-[#9a5708] text-white",
-    off: "bg-canvas text-ink-soft hover:bg-[#fff4e5]",
-  },
-  probleme: {
-    on: "bg-state-changes text-white",
-    off: "bg-canvas text-ink-soft hover:bg-state-changes/10",
-  },
+const VERDICT_LEVEL: Record<MeetingVerdict, SignalLevel> = {
+  ca_roule: "ok",
+  a_surveiller: "watch",
+  probleme: "alert",
 };
 
 export function ClientReview({
@@ -56,10 +59,11 @@ export function ClientReview({
   team: readonly { id: string; name: string }[];
   readOnly?: boolean;
 }) {
+  const live = useMeetingLive();
   const [verdict, setVerdict] = useState<MeetingVerdict | null>(review.verdict);
   const [note, setNote] = useState(review.note ?? "");
   const [savedNote, setSavedNote] = useState(review.note ?? "");
-  const [error, setError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, startTransition] = useTransition();
   const [actionOpen, setActionOpen] = useState(false);
 
@@ -73,9 +77,10 @@ export function ClientReview({
       });
       if (result.ok) {
         setSavedNote(nextNote.trim());
-        setError(null);
+        live?.reportVerdict(review.clientId, true);
+        setFeedback({ ok: true, message: "Enregistré." });
       } else {
-        setError(result.message ?? "Enregistrement impossible.");
+        setFeedback({ ok: false, message: result.message ?? "Enregistrement impossible." });
       }
     });
   };
@@ -85,17 +90,33 @@ export function ClientReview({
     ...(review.assessment?.lyftt ?? []).map((motif) => ({ side: "Nous", motif })),
     ...(review.assessment?.client ?? []).map((motif) => ({ side: "Client", motif })),
   ];
+  const repeats = repeatedClientCorrections(review);
 
   return (
     <li className="px-5 py-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm font-semibold">{review.clientName}</p>
-          <p className="mt-1 text-xs leading-relaxed text-ink-soft">{headline}</p>
+          <p className="mt-1 text-sm leading-relaxed text-ink-soft">{headline}</p>
+
+          {/*
+            Ce qui revient chez ce client, à côté de son nom : c'est là que le
+            verdict se décide, pas trois cartes plus haut.
+          */}
+          {repeats.length > 0 && (
+            <p className={`mt-1.5 flex items-start gap-1.5 text-sm leading-relaxed ${SIGNAL_SCALE.alert.text}`}>
+              <Icon name="warning" className="mt-0.5 h-4 w-4 shrink-0"/>
+              <span>
+                Déjà la semaine d’avant :{" "}
+                {repeats.map((repeat) => `${repeat.label} ×${repeat.now} après ×${repeat.before}`).join(", ")}.
+              </span>
+            </p>
+          )}
+
           {motifs.length > 0 && (
             <ul className="mt-1.5 space-y-0.5">
               {motifs.map((entry) => (
-                <li key={`${entry.side}-${entry.motif}`} className="text-xs text-ink-faint">
+                <li key={`${entry.side}-${entry.motif}`} className="text-xs text-ink-soft">
                   <span className="font-semibold">{entry.side} :</span> {entry.motif}
                 </li>
               ))}
@@ -105,36 +126,42 @@ export function ClientReview({
 
         {readOnly ? (
           verdict && (
-            <span className={`badge ${verdict === "ca_roule" ? "bg-state-approved/10 text-state-approved" : verdict === "probleme" ? "bg-state-changes/10 text-state-changes" : "bg-[#fff4e5] text-[#9a5708]"}`}>
+            <span className={`badge gap-1 ${SIGNAL_SCALE[VERDICT_LEVEL[verdict]].badge}`}>
+              <Icon name={SIGNAL_SCALE[VERDICT_LEVEL[verdict]].icon} className="h-3 w-3"/>
               {MEETING_VERDICT_LABELS[verdict]}
             </span>
           )
         ) : (
           <div className="flex shrink-0 gap-1.5" role="group" aria-label={`Verdict sur ${review.clientName}`}>
-            {MEETING_VERDICTS.map((candidate) => (
-              <button
-                key={candidate}
-                type="button"
-                disabled={pending}
-                aria-pressed={verdict === candidate}
-                className={`badge transition-transform active:scale-95 ${
-                  verdict === candidate ? VERDICT_STYLES[candidate].on : VERDICT_STYLES[candidate].off
-                }`}
-                onClick={() => {
-                  setVerdict(candidate);
-                  if (verdictCallsForAction(candidate)) setActionOpen(true);
-                  save(candidate, note);
-                }}
-              >
-                {MEETING_VERDICT_LABELS[candidate]}
-              </button>
-            ))}
+            {MEETING_VERDICTS.map((candidate) => {
+              const style = SIGNAL_SCALE[VERDICT_LEVEL[candidate]];
+              const chosen = verdict === candidate;
+              return (
+                <button
+                  key={candidate}
+                  type="button"
+                  disabled={pending}
+                  aria-pressed={chosen}
+                  className={`badge gap-1 transition-transform active:scale-95 ${
+                    chosen ? `${style.bar} text-white` : `${style.track} text-ink`
+                  }`}
+                  onClick={() => {
+                    setVerdict(candidate);
+                    if (verdictCallsForAction(candidate)) setActionOpen(true);
+                    save(candidate, note);
+                  }}
+                >
+                  <Icon name={style.icon} className="h-3 w-3"/>
+                  {MEETING_VERDICT_LABELS[candidate]}
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
 
       {readOnly
-        ? savedNote && <p className="mt-2 whitespace-pre-line text-xs leading-relaxed text-ink-soft">{savedNote}</p>
+        ? savedNote && <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink-soft">{savedNote}</p>
         : verdict && (
             <div className="mt-2.5">
               <label className="label" htmlFor={`note-${review.clientId}`}>Une phrase, si elle sert</label>
@@ -142,7 +169,7 @@ export function ClientReview({
                 id={`note-${review.clientId}`}
                 rows={2}
                 maxLength={500}
-                className="field text-xs"
+                className="field text-sm"
                 placeholder="Ex. deux corrections de texte de suite : on resserre la relecture avant envoi."
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
@@ -154,7 +181,18 @@ export function ClientReview({
             </div>
           )}
 
-      {error && <p className="mt-1 text-xs text-state-changes" role="alert">{error}</p>}
+      {/* Le retour se dit, et pas seulement en cas d'échec. */}
+      {!readOnly && (pending || feedback) && (
+        <p
+          role="status"
+          className={`mt-1 flex items-center gap-1 text-xs ${
+            pending ? "text-ink-faint" : feedback!.ok ? SIGNAL_SCALE.ok.text : SIGNAL_SCALE.alert.text
+          }`}
+        >
+          {!pending && <Icon name={feedback!.ok ? "check" : "warning"} className="h-3 w-3"/>}
+          {pending ? "Enregistrement…" : feedback!.message}
+        </p>
+      )}
 
       {!readOnly && verdict && verdictCallsForAction(verdict) && (
         actionOpen ? (
@@ -180,6 +218,48 @@ export function ClientReview({
 }
 
 /**
+ * Les échéances d'une action, en menu déroulant.
+ *
+ * Le propriétaire demande « des menus déroulants pour le responsable et
+ * l'échéance ». Le responsable en était déjà un ; l'échéance était un
+ * sélecteur de date, c'est-à-dire trois gestes pour dire « vendredi ». Les
+ * quatre horizons d'une réunion hebdomadaire couvrent presque tous les cas, et
+ * « une autre date » rouvre le calendrier pour le reste.
+ *
+ * Les dates sont calculées à l'ouverture du menu, en date civile : une réunion
+ * se tient le matin, jamais à cheval sur minuit.
+ */
+const DUE_CHOICES = [
+  { key: "", label: "Sans échéance" },
+  { key: "demain", label: "Demain" },
+  { key: "vendredi", label: "Vendredi" },
+  { key: "semaine", label: "Lundi prochain" },
+  { key: "autre", label: "Une autre date…" },
+] as const;
+
+/**
+ * Un jour civil parisien, décalé.
+ *
+ * Parisien et non local : c'est la règle du dépôt, et le navigateur d'un
+ * portable rentré d'un déplacement n'a pas à décider de l'échéance d'une
+ * action. Le décalage se fait en UTC pour ne jamais croiser un changement
+ * d'heure, comme partout ailleurs.
+ */
+function civilDay(offset: number): string {
+  const day = new Date(`${todayInParis()}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + offset);
+  return day.toISOString().slice(0, 10);
+}
+
+/** Le prochain vendredi. Un vendredi, il désigne celui de la semaine suivante. */
+function nextFriday(): string {
+  const today = new Date(`${todayInParis()}T00:00:00Z`);
+  // 1 = lundi … 7 = dimanche, comme le jour de semaine ISO.
+  const weekday = today.getUTCDay() === 0 ? 7 : today.getUTCDay();
+  return civilDay(((5 - weekday + 7) % 7) || 7);
+}
+
+/**
  * Le formulaire d'action, posé sous le client concerné.
  *
  * Trois champs, et deux sont facultatifs : un titre suffit à ce qu'une décision
@@ -200,11 +280,22 @@ export function NewAction({
   team: readonly { id: string; name: string }[];
   onDone: () => void;
 }) {
+  const uid = useId();
   const [title, setTitle] = useState("");
   const [ownerId, setOwnerId] = useState("");
+  const [choice, setChoice] = useState<string>("");
   const [dueOn, setDueOn] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  const pickDue = (key: string) => {
+    setChoice(key);
+    if (key === "") setDueOn("");
+    else if (key === "demain") setDueOn(civilDay(1));
+    else if (key === "vendredi") setDueOn(nextFriday());
+    else if (key === "semaine") setDueOn(civilDay(7));
+    // « Une autre date » laisse le champ de date décider.
+  };
 
   return (
     <form
@@ -216,6 +307,7 @@ export function NewAction({
           if (result.ok) {
             setTitle("");
             setOwnerId("");
+            setChoice("");
             setDueOn("");
             setError(null);
             onDone();
@@ -226,12 +318,12 @@ export function NewAction({
       }}
     >
       <div>
-        <label className="label" htmlFor={`action-title-${clientId ?? "agence"}`}>
+        <label className="label" htmlFor={`action-title-${uid}`}>
           Action{clientName ? ` — ${clientName}` : ""}
         </label>
         <input
-          id={`action-title-${clientId ?? "agence"}`}
-          className="field text-xs"
+          id={`action-title-${uid}`}
+          className="field text-sm"
           maxLength={300}
           required
           placeholder="Ex. rappeler le client pour caler le shooting de janvier"
@@ -241,10 +333,10 @@ export function NewAction({
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         <div>
-          <label className="label" htmlFor={`action-owner-${clientId ?? "agence"}`}>Responsable</label>
+          <label className="label" htmlFor={`action-owner-${uid}`}>Responsable</label>
           <select
-            id={`action-owner-${clientId ?? "agence"}`}
-            className="field text-xs"
+            id={`action-owner-${uid}`}
+            className="field text-sm"
             value={ownerId}
             onChange={(event) => setOwnerId(event.target.value)}
           >
@@ -255,14 +347,26 @@ export function NewAction({
           </select>
         </div>
         <div>
-          <label className="label" htmlFor={`action-due-${clientId ?? "agence"}`}>Pour le</label>
-          <input
-            id={`action-due-${clientId ?? "agence"}`}
-            type="date"
-            className="field text-xs"
-            value={dueOn}
-            onChange={(event) => setDueOn(event.target.value)}
-          />
+          <label className="label" htmlFor={`action-due-${uid}`}>Pour quand</label>
+          <select
+            id={`action-due-${uid}`}
+            className="field text-sm"
+            value={choice}
+            onChange={(event) => pickDue(event.target.value)}
+          >
+            {DUE_CHOICES.map((option) => (
+              <option key={option.key} value={option.key}>{option.label}</option>
+            ))}
+          </select>
+          {choice === "autre" && (
+            <input
+              type="date"
+              aria-label="Échéance de l’action"
+              className="field mt-1.5 text-sm"
+              value={dueOn}
+              onChange={(event) => setDueOn(event.target.value)}
+            />
+          )}
         </div>
       </div>
       {error && <p className="text-xs text-state-changes" role="alert">{error}</p>}
