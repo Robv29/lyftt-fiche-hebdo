@@ -107,7 +107,7 @@
 .app-shell { min-height: 100vh; background: #e9f0f7; }
 .sidebar {
   position: fixed; inset: 14px auto 14px 14px; z-index: 30; width: 258px;
-  padding: 25px 16px 16px; display: flex; flex-direction: column; overflow: hidden;
+  padding: 20px 14px 14px; display: flex; flex-direction: column; overflow: hidden;
   color: #fff; border: 1px solid rgba(255,255,255,.14); border-radius: 27px;
   background: linear-gradient(180deg, #167ec2 0%, #0e66a7 48%, #0b4d83 100%);
   box-shadow: 0 24px 60px rgba(8, 70, 118, .22);
@@ -115,12 +115,24 @@
 .sidebar::before, .sidebar::after { content:""; position:absolute; pointer-events:none; border-radius:999px; background:rgba(255,255,255,.055); }
 .sidebar::before { width:210px; height:210px; top:-95px; right:-95px; }
 .sidebar::after { width:240px; height:240px; bottom:-165px; left:-100px; }
-.sidebar-head { position: relative; z-index:1; padding: 0 12px 25px; border-bottom:1px solid rgba(255,255,255,.12); }
+.sidebar-head { position: relative; z-index:1; flex:0 0 auto; padding: 0 12px 17px; border-bottom:1px solid rgba(255,255,255,.12); }
 .brand { display:inline-flex; align-items:center; }
 .brand-logo-image { display:block; height:auto; object-fit:contain; user-select:none; }
 .brand-logo-image--ink { filter:brightness(0) saturate(100%) invert(21%) sepia(27%) saturate(1834%) hue-rotate(171deg) brightness(88%) contrast(91%); }
 .sidebar-head p { margin-top:7px; color:rgba(255,255,255,.62); font-size:10px; font-weight:650; letter-spacing:.12em; text-transform:uppercase; }
-.side-nav { position:relative; z-index:1; display:flex; flex-direction:column; gap:5px; padding-top:18px; }
+/*
+ * La navigation prend la hauteur qui reste, et défile si elle déborde.
+ *
+ * La barre est fixée haut et bas, et `overflow:hidden` y tient les deux
+ * cercles décoratifs : sans `min-height:0`, une liste trop haute pour l'écran
+ * était **coupée** — les dernières entrées devenaient invisibles, sans
+ * ascenseur pour aller les chercher. Avec quinze entrées et quatre titres de
+ * section, cela arrive dès un portable de treize pouces.
+ */
+.side-nav { position:relative; z-index:1; flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; display:flex; flex-direction:column; gap:4px; padding-top:13px; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.28) transparent; }
+.side-nav::-webkit-scrollbar { width:5px; }
+.side-nav::-webkit-scrollbar-thumb { border-radius:99px; background:rgba(255,255,255,.26); }
+.side-nav::-webkit-scrollbar-track { background:transparent; }
 /*
  * Les sections de la navigation.
  *
@@ -131,8 +143,8 @@
  * comptent sur `margin-left:auto` sur une ligne flex.
  */
 .nav-section { display:flex; flex-direction:column; }
-.nav-section + .nav-section { margin-top:9px; }
-.nav-section-title { display:flex; align-items:center; gap:8px; width:100%; min-height:30px; padding:0 12px; border-radius:11px; color:rgba(255,255,255,.80); font-size:11px; font-weight:700; letter-spacing:.10em; text-transform:uppercase; text-align:left; transition:color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out); }
+.nav-section + .nav-section { margin-top:6px; }
+.nav-section-title { display:flex; align-items:center; gap:8px; width:100%; min-height:25px; padding:0 12px; border-radius:11px; color:rgba(255,255,255,.80); font-size:11px; font-weight:700; letter-spacing:.10em; text-transform:uppercase; text-align:left; transition:color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out); }
 .nav-section-title:hover { color:#fff; background:rgba(255,255,255,.08); }
 .nav-section-title>span:first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 /* La flèche dit l'état en plus de la couleur : vers le bas, c'est ouvert. */
@@ -143,10 +155,10 @@
 .nav-section-title b ~ .nav-section-arrow { margin-left:6px; }
 .nav-section-title b { margin-left:auto; }
 .nav-section-title .nav-dot + b { margin-left:6px; }
-.nav-section-items { display:flex; flex-direction:column; gap:5px; padding-top:3px; }
+.nav-section-items { display:flex; flex-direction:column; gap:3px; padding-top:2px; }
 .nav-section-items[hidden] { display:none; }
 
-.nav-item { display:flex; align-items:center; gap:12px; min-height:45px; padding:0 12px; border-radius:13px; color:rgba(255,255,255,.76); font-size:13px; font-weight:590; transition:color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-ui) var(--ease-out), transform var(--motion-fast) var(--ease-out); }
+.nav-item { display:flex; align-items:center; gap:11px; min-height:38px; padding:0 12px; border-radius:11px; color:rgba(255,255,255,.76); font-size:13px; font-weight:590; transition:color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-ui) var(--ease-out), transform var(--motion-fast) var(--ease-out); }
 .nav-item:hover { color:#fff; background:rgba(255,255,255,.10); }
 .nav-item.active { color:#fff; background:rgba(52, 151, 255, .78); box-shadow:inset 0 1px 0 rgba(255,255,255,.18), 0 8px 20px rgba(4,54,99,.18); }
 .nav-icon { width:18px; height:18px; }
@@ -505,6 +517,20 @@
   .insights-client-kpis { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .insights-overview-bottom,.insights-detail-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .insights-overview-bottom>.insights-ticket-panel { grid-column:1/-1; }
+}
+
+/*
+ * Écran court — un portable de treize pouces, ou une fenêtre à mi-hauteur.
+ * Resserrer vaut mieux que faire défiler : une entrée qu'il faut aller
+ * chercher à l'ascenseur est une entrée qu'on ne voit pas.
+ */
+@media (min-width: 801px) and (max-height: 900px) {
+  .sidebar { padding-top:16px; }
+  .sidebar-head { padding-bottom:13px; }
+  .side-nav { padding-top:10px; }
+  .nav-item { min-height:34px; font-size:12.5px; }
+  .nav-section-title { min-height:23px; }
+  .nav-section + .nav-section { margin-top:5px; }
 }
 
 @media (max-width: 1100px) and (min-width: 801px) {
