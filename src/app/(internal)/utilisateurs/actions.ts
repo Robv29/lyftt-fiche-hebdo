@@ -7,7 +7,12 @@ import { getCurrentProfile } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { APP_ROLES, type AppRole } from "@/lib/domain/types";
 import { sendEmail } from "@/lib/notifications/resend";
-import { env } from "@/lib/supabase/env";
+import {
+  accessResetEmail,
+  generateAccessLink,
+  generateAccessLinkForExisting,
+  invitationEmail,
+} from "@/lib/internal/access-recovery";
 
 /**
  * Administration des comptes de l'équipe.
@@ -321,8 +326,8 @@ export async function inviteTeamMember(formData: FormData): Promise<UserActionRe
    * génération échoue ; on repart alors sur « recovery », qui pose le même
    * geste sur un compte existant.
    */
-  let link = await generateInvitationLink(supabase, "invite", email, fullName);
-  if (!link) link = await generateInvitationLink(supabase, "recovery", email, fullName);
+  let link = await generateAccessLink(supabase, "invite", email, fullName);
+  if (!link) link = await generateAccessLink(supabase, "recovery", email, fullName);
   if (!link) {
     return { ok: false, message: "Invitation impossible : lien non généré." };
   }
@@ -356,45 +361,49 @@ export async function inviteTeamMember(formData: FormData): Promise<UserActionRe
   };
 }
 
-/** Jeton d'invitation, transformé en adresse de nos écrans. */
-async function generateInvitationLink(
-  supabase: ReturnType<typeof createSupabaseAdminClient>,
-  type: "invite" | "recovery",
-  email: string,
-  fullName: string,
-): Promise<{ url: string; userId: string } | null> {
-  const { data, error } = await supabase.auth.admin.generateLink(
-    type === "invite"
-      ? { type, email, options: { data: { full_name: fullName } } }
-      : { type, email },
-  );
+/**
+ * Renvoie un accès à un membre qui ne passe plus.
+ *
+ * Un mot de passe oublié n'a aujourd'hui qu'une issue : un nouveau lien à
+ * usage unique. Réservé à un administrateur, et jamais un mot de passe lu ou
+ * transmis par un tiers — c'est la personne qui choisit le sien, sur nos
+ * écrans.
+ */
+export async function resendAccess(profileId: string): Promise<UserActionResult> {
+  const admin = await requireSuperAdmin();
+  if (!admin) return { ok: false, message: "Action réservée à un administrateur." };
 
-  const token = data?.properties?.hashed_token;
-  const userId = data?.user?.id;
-  if (error || !token || !userId) return null;
+  const supabase = createSupabaseAdminClient();
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("full_name, email, is_active")
+    .eq("id", profileId)
+    .maybeSingle();
+
+  if (!profile?.email) return { ok: false, message: "Membre introuvable." };
+  if (!profile.is_active) {
+    // Réactiver d'abord, sinon le lien ouvre une session sur un compte que le
+    // gabarit refusera à l'écran suivant.
+    return { ok: false, message: "Ce compte est désactivé : réactivez-le avant de renvoyer un accès." };
+  }
+
+  const fullName = (profile.full_name as string) ?? "";
+  const link = await generateAccessLinkForExisting(supabase, profile.email as string, fullName);
+  if (!link) return { ok: false, message: "Lien non généré. Réessayez dans un instant." };
+
+  const outcome = await sendEmail(accessResetEmail(fullName, profile.email as string, link.url));
+  if (outcome.sent) {
+    return { ok: true, message: `Un lien vient de partir à ${profile.email}. Il ne sert qu'une fois.` };
+  }
 
   /*
-   * On garde le jeton et on reconstruit l'adresse : le lien fourni par
-   * Supabase passe par son propre point de vérification, qui renvoie les
-   * jetons dans le fragment de l'URL — invisible côté serveur. Notre route
-   * les reçoit en clair et ouvre la session elle-même.
+   * L'envoi a échoué : on rend le lien plutôt que de laisser croire qu'il est
+   * parti. Il ouvre une session — à transmettre à l'intéressé, à personne
+   * d'autre.
    */
-  const url = new URL("/invitation", env.appUrl);
-  url.searchParams.set("token_hash", token);
-  url.searchParams.set("type", type);
-  return { url: url.toString(), userId };
-}
-
-function invitationEmail(fullName: string, email: string, link: string) {
-  const subject = "Votre accès à l'espace équipe LYFTT";
-  const intro = `Bonjour ${fullName}, votre accès à l'espace équipe LYFTT est prêt.`;
-  const consigne = "Choisissez votre mot de passe en suivant ce lien. Il ne fonctionne qu'une fois.";
-
   return {
-    to: [email],
-    subject,
-    text: `${intro}\n\n${consigne}\n\n${link}\n\nSi vous n'attendiez pas ce message, ignorez-le.`,
-    html: `<p>${intro}</p><p>${consigne}</p><p><a href="${link}">Choisir mon mot de passe</a></p>`
-      + `<p style="color:#667085;font-size:13px">Si vous n'attendiez pas ce message, ignorez-le.</p>`,
+    ok: false,
+    message: `L'e-mail n'est pas parti (${outcome.reason}). Transmettez-lui ce lien à usage unique, et à lui seul :`,
+    invitationLink: link.url,
   };
 }

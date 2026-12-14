@@ -5,6 +5,7 @@ import {
   changeMemberRole,
   createTeamMember,
   deleteTeamMember,
+  resendAccess,
   inviteTeamMember,
   setMemberActive,
   type UserActionResult,
@@ -183,6 +184,16 @@ export function UserAdmin({
                     </option>
                   ))}
                 </select>
+
+                <button
+                  type="button"
+                  className="btn-secondary py-1 text-xs"
+                  disabled={pending || !member.isActive}
+                  onClick={() => run(() => resendAccess(member.id))}
+                  title="Envoie un lien à usage unique : la personne choisit elle-même son mot de passe."
+                >
+                  Renvoyer un accès
+                </button>
 
                 <button
                   type="button"

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { BrandLogo } from "@/components/BrandLogo";
@@ -67,6 +68,11 @@ export default async function LoginPage({
           Se connecter
         </button>
       </form>
+      <p className="mt-4 text-center text-xs">
+        <Link href="/mot-de-passe-oublie" className="text-ink-soft hover:underline">
+          Mot de passe oublié ?
+        </Link>
+      </p>
       <p className="mt-6 text-center text-[11px] text-ink-faint">Accès réservé à l’équipe LYFTT</p>
       </section>
     </main>

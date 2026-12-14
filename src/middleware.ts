@@ -99,6 +99,9 @@ export const config = {
      * `invitation` est exclu : c'est précisément la route qu'une personne sans
      * session doit pouvoir atteindre, puisqu'elle sert à en ouvrir une. La
      * renvoyer vers la connexion consommerait son lien sans rien faire.
+     *
+     * `mot-de-passe-oublie` pour la même raison : c'est la personne qui
+     * n'arrive pas à entrer qui vient y demander un lien.
      */
     /*
      * `api` est exclu dans son ensemble : ces routes sont appelées par des
@@ -106,6 +109,6 @@ export const config = {
      * authentification. Les y soumettre renvoyait une redirection 307 vers la
      * page de connexion, que le cron ne peut évidemment pas suivre.
      */
-    "/((?!client-review|demande|login|invitation|api|politique-de-confidentialite|mentions-legales|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!client-review|demande|login|mot-de-passe-oublie|invitation|api|politique-de-confidentialite|mentions-legales|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };
