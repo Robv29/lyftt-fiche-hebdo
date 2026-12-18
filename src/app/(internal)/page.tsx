@@ -26,6 +26,8 @@ import { ShootingReminders } from "./ShootingReminders";
 import { WeeklyAdviceCard } from "./WeeklyAdviceCard";
 import { WeeklyAdviceCompute } from "./WeeklyAdviceCompute";
 import { TrackingReportReminders, type TrackingReportReminderRow } from "./TrackingReportReminders";
+import { EditorialEventAlerts } from "./EditorialEventAlerts";
+import { readEditorialEventAlerts } from "@/lib/internal/editorial-events-read";
 import { findTrackingProduct, trackingMonthLabel } from "@/lib/domain/monthly-tracking";
 
 function todayInParis(): string {
@@ -171,6 +173,16 @@ export default async function DashboardPage() {
    * réponses à la même question dès la première divergence.
    */
   const { due: shootingRows } = await readShootings(producible);
+
+  /*
+   * Les rendez-vous du calendrier commercial à préparer, un mois à l'avance,
+   * et les clients que chacun concerne.
+   *
+   * La règle — quelle date, quelles typologies, quel message — vit dans
+   * `@/lib/domain/editorial-events` : la liste des événements se corrige en une
+   * ligne, et le message se lit avant d'être envoyé.
+   */
+  const eventAlerts = await readEditorialEventAlerts();
 
   /*
    * Comptes rendus de suivi mensuel à remplir.
@@ -515,6 +527,12 @@ export default async function DashboardPage() {
           <TrackingReportReminders rows={trackingReportRows}/>
           {/* Rien à afficher tant qu'aucun shooting n'arrive à échéance. */}
           <ShootingReminders rows={shootingRows}/>
+          {/*
+            Les rendez-vous du calendrier commercial, un mois à l'avance. Rien
+            à afficher hors de cette fenêtre : la plupart des semaines, l'encart
+            n'existe pas.
+          */}
+          <EditorialEventAlerts rows={eventAlerts} canPropose={profile?.role !== "commercial"}/>
         </div>
       </div>
     </div>

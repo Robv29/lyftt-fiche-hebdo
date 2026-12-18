@@ -17,6 +17,10 @@
       "schedule": "0 15 * * 5"
     },
     {
+      "path": "/api/maintenance/veille-evenements",
+      "schedule": "0 7 1,16 * *"
+    },
+    {
       "path": "/api/maintenance/conseils-hebdo",
       "schedule": "0 8 * * 1"
     },

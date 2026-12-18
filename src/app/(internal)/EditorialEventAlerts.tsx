@@ -1,0 +1,180 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import Link from "next/link";
+import { Icon } from "@/components/Icon";
+import { markEventProposed } from "./event-actions";
+import type { EventAlertClient, EventAlertRow } from "@/lib/internal/editorial-events-read";
+
+/**
+ * Les rendez-vous du calendrier commercial qui arrivent, et les clients
+ * concernés.
+ *
+ * Un restaurant qui découvre la Saint-Valentin le 10 février a perdu la
+ * Saint-Valentin : il faut décider, tourner, monter, faire valider, publier.
+ * L'encart prévient un mois à l'avance et donne, pour chaque client, le
+ * message à copier — c'est la seule chose qui manquait pour que l'information
+ * serve à quelque chose.
+ *
+ * Copier, et non envoyer. Le message part de la main de quelqu'un, qui l'aura
+ * relu et qui sait, lui, que ce client ferme en août ou qu'il déteste
+ * Halloween. La trace, elle, se pose à la copie : avec onze restaurants au
+ * portefeuille, sans elle on écrit deux fois au même et jamais à l'autre.
+ */
+
+const DAY = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Europe/Paris" });
+
+export function EditorialEventAlerts({
+  rows,
+  canPropose = true,
+}: {
+  rows: EventAlertRow[];
+  /**
+   * Le commercial lit, mais n'inscrit pas la trace : la politique de la table le
+   * lui refuse. Lui montrer un bouton qui échouerait à tous les coups serait
+   * pire que de ne pas le montrer — il lit la liste, et c'est déjà utile avant
+   * un rendez-vous.
+   */
+  canPropose?: boolean;
+}) {
+  // Rien à préparer : l'encart disparaît plutôt que d'annoncer le vide.
+  if (rows.length === 0) return null;
+
+  const waiting = rows.reduce(
+    (total, row) => total + row.clients.filter((client) => client.copiedOn === null).length,
+    0,
+  );
+
+  return (
+    <section className="section-card">
+      <div className="section-card-header">
+        <div className="min-w-0">
+          <p className="eyebrow">Calendrier éditorial</p>
+          <h2 className="mt-1 font-semibold">Événements à préparer</h2>
+        </div>
+        <span className={`badge ${waiting > 0 ? "bg-state-progress/10 text-state-progress-ink" : "bg-[#e6f6f3] text-[#0f766e]"}`}>
+          {waiting > 0 ? `${waiting} à proposer` : "Tous proposés"}
+        </span>
+      </div>
+      <p className="px-5 pb-1 pt-3 text-xs leading-relaxed text-ink-soft">
+        Un mois d’avance : le temps de décider, tourner, faire valider et publier plusieurs fois.
+        Le message est à relire avant de partir — vous savez, vous, qui ferme en août.
+      </p>
+      <ul className="divide-y divide-line">
+        {rows.map((row) => <EventBlock key={`${row.eventId}-${row.eventDate}`} row={row} canPropose={canPropose}/>)}
+      </ul>
+    </section>
+  );
+}
+
+function EventBlock({ row, canPropose }: { row: EventAlertRow; canPropose: boolean }) {
+  const [open, setOpen] = useState(false);
+  const waiting = row.clients.filter((client) => client.copiedOn === null);
+
+  return (
+    <li className="px-5 py-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <strong className="block text-sm">{row.label}</strong>
+          <p className="mt-0.5 text-xs text-ink-faint">
+            {row.dateLabel} · dans {row.daysUntil} jour{row.daysUntil > 1 ? "s" : ""} · réponse souhaitée avant le {row.decideByLabel}
+          </p>
+        </div>
+        <span className={`badge ${waiting.length > 0 ? "bg-state-progress/10 text-state-progress-ink" : "bg-[#e8f8f1] text-state-approved-ink"}`}>
+          {waiting.length > 0
+            ? `${waiting.length} client${waiting.length > 1 ? "s" : ""} sur ${row.clients.length}`
+            : `${row.clients.length} proposé${row.clients.length > 1 ? "s" : ""}`}
+        </span>
+      </div>
+      <button
+        type="button"
+        className="mt-2 text-[11px] font-semibold text-[#0b63ad] hover:underline"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+      >
+        {open ? "Masquer les clients" : `Voir les ${row.clients.length} clients concernés`}
+      </button>
+      {open && (
+        <ul className="mt-2.5 space-y-2.5">
+          {row.clients.map((client) => (
+            <EventClientRow key={client.id} row={row} client={client} canPropose={canPropose}/>
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+function EventClientRow({ row, client, canPropose }: { row: EventAlertRow; client: EventAlertClient; canPropose: boolean }) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [copied, setCopied] = useState(false);
+  const [fallback, setFallback] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const done = client.copiedOn !== null || copied;
+
+  const copy = () => {
+    setError(null);
+    void navigator.clipboard?.writeText(client.message).then(
+      () => {
+        setCopied(true);
+        setFallback(null);
+        startTransition(async () => {
+          const result = await markEventProposed({
+            clientId: client.id,
+            eventId: row.eventId,
+            eventDate: row.eventDate,
+          });
+          if (!result.ok) setError(result.message ?? null);
+          router.refresh();
+        });
+      },
+      // Presse-papiers refusé (permission, contexte non sécurisé) : on montre le texte.
+      () => setFallback(client.message),
+    );
+  };
+
+  return (
+    <li className="rounded-xl border bg-canvas px-3 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <Link href={`/clients/${client.id}`} className="text-sm font-semibold underline-offset-2 hover:underline">
+            {client.name}
+          </Link>
+          {client.typeLabel && <span className="ml-2 text-xs text-ink-faint">{client.typeLabel}</span>}
+        </div>
+        {!canPropose ? (
+          client.copiedOn !== null && (
+            <span className="badge bg-[#e8f8f1] text-state-approved-ink">
+              <Icon name="check" className="h-3.5 w-3.5"/>
+              Proposé le {DAY.format(new Date(client.copiedOn))}
+            </span>
+          )
+        ) : done ? (
+          <span className="badge bg-[#e8f8f1] text-state-approved-ink">
+            <Icon name="check" className="h-3.5 w-3.5"/>
+            {client.copiedOn ? `Proposé le ${DAY.format(new Date(client.copiedOn))}` : "Copié"}
+          </span>
+        ) : (
+          <button type="button" className="btn-secondary text-xs" disabled={pending} onClick={copy}>
+            <Icon name="copy" className="h-3.5 w-3.5"/>Copier le message
+          </button>
+        )}
+      </div>
+      {done && canPropose && (
+        <button type="button" className="mt-1.5 text-[11px] text-ink-faint hover:underline" disabled={pending} onClick={copy}>
+          Copier à nouveau
+        </button>
+      )}
+      {error && <p className="mt-1.5 text-xs text-state-changes-ink">{error}</p>}
+      {fallback && (
+        <>
+          <p className="mt-2 text-xs text-ink-soft">Copie automatique refusée par le navigateur — le message est ci-dessous.</p>
+          <textarea readOnly className="field mt-1.5 h-40 bg-white text-xs" value={fallback}/>
+        </>
+      )}
+    </li>
+  );
+}
