@@ -160,7 +160,7 @@ export function TicketActions({ ticketId, ticketNumber, sheetId, clientId, item,
       <form action={(formData)=>{ formData.set("ticketId",ticketId); formData.set("sheetId",sheetId); if(item) formData.set("itemId",item.id); run(()=>prepareCorrectionForClient(formData),(result)=>{setMessage(result.messageBody ?? "");setReviewUrl(result.reviewUrl ?? "");}); }} ref={correctionFormRef} className="mt-5 space-y-4">
         {!item && <><input type="hidden" name="caption" value=""/><input type="hidden" name="hashtags" value=""/></>}
         {item && <>
-          <div><label className="label" htmlFor="correctedCaption">Texte corrigé</label><textarea id="correctedCaption" name="caption" rows={7} className="field" defaultValue={item.caption}/></div>
+          <div><label className="label" htmlFor="correctedCaption">Texte corrigé</label><textarea id="correctedCaption" name="caption" rows={7} className="field" lang="fr" spellCheck defaultValue={item.caption}/></div>
           <div>
             <label className="label" htmlFor="correctedHashtags">Hashtags corrigés</label>
             {/* La liste cochée par le client, quand il en a coché une : c'est elle qu'il attend, pas celle d'aujourd'hui. */}

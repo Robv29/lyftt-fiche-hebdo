@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { saveSheetContent, type SheetContentActionResult } from "./actions";
 import { Icon } from "@/components/Icon";
+import { TextReview } from "@/components/TextReview";
 import { MEDIA_FORMAT_LABELS, requiresCaption, requiresMedia, type MediaFormat } from "@/lib/domain/types";
 import { hasWrittenCaption } from "@/lib/domain/planning";
 import { CONTENT_BUCKETS, bucketForFormat, type ContentBucketDefinition } from "@/lib/domain/content-buckets";
@@ -334,7 +335,36 @@ export function SheetContentEditor({ sheetId, clientId, clientName, initialItems
               <div className="space-y-3">
                 {/* Une story ne porte pas de légende : le texte est incrusté à l'image. */}
                 {requiresCaption(item.format)
-                  ? <div><label className="label" htmlFor={`caption-${item.id}`}>Texte libre</label><textarea id={`caption-${item.id}`} rows={7} className="field" value={item.caption} placeholder="Écrivez le texte de la publication…" onChange={(event) => update(item.id, { caption: event.target.value })}/></div>
+                  ? <div>
+                      <label className="label" htmlFor={`caption-${item.id}`}>Texte libre</label>
+                      {/*
+                        `spellCheck` et `lang` explicites : le dictionnaire du
+                        navigateur souligne les mots inconnus, et il le fait en
+                        français plutôt que dans la langue du système. C'est
+                        gratuit, et c'est la moitié du travail.
+                      */}
+                      <textarea
+                        id={`caption-${item.id}`}
+                        rows={7}
+                        className="field"
+                        lang="fr"
+                        spellCheck
+                        value={item.caption}
+                        placeholder="Écrivez le texte de la publication…"
+                        onChange={(event) => update(item.id, { caption: event.target.value })}
+                      />
+                      {/*
+                        Ce que le dictionnaire du navigateur ne voit pas :
+                        l'espace avant un point d'exclamation, l'apostrophe
+                        droite, le mot écrit deux fois. Rien n'est corrigé sans
+                        un clic.
+                      */}
+                      <TextReview
+                        value={item.caption}
+                        onChange={(next) => update(item.id, { caption: next })}
+                        label="la publication"
+                      />
+                    </div>
                   : <p className="rounded-xl bg-canvas p-4 text-xs leading-relaxed text-ink-faint">Pas de texte libre pour une story : le message se met dans l’image au montage.</p>}
                 <div><label className="label" htmlFor={`hashtags-${item.id}`}>Hashtags</label><textarea id={`hashtags-${item.id}`} rows={3} className="field" value={item.hashtags} onChange={(event) => update(item.id, { hashtags: event.target.value })}/></div>
                 <div>

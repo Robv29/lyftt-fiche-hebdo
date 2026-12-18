@@ -26,6 +26,7 @@ import {
   type PublicationType,
 } from "@/lib/domain/types";
 import { Icon } from "@/components/Icon";
+import { TextReview } from "@/components/TextReview";
 import { uploadMediaDirect } from "@/lib/media/direct-upload";
 import { formatBytes } from "@/lib/domain/media-retention";
 
@@ -686,7 +687,25 @@ export function SheetBuilder({
                   <div className="space-y-3">
                     {/* Une story ne porte pas de légende : le texte est incrusté à l'image. */}
                     {requiresCaption(item.format)
-                      ? <div><label className="label" htmlFor={`caption-${item.key}`}>Texte de la publication</label><textarea id={`caption-${item.key}`} rows={5} className="field" placeholder="Écrivez librement le texte à publier…" value={item.caption} onChange={(event) => update(item.key, { caption: event.target.value })}/></div>
+                      ? <div>
+                          <label className="label" htmlFor={`caption-${item.key}`}>Texte de la publication</label>
+                          <textarea
+                            id={`caption-${item.key}`}
+                            rows={5}
+                            className="field"
+                            lang="fr"
+                            spellCheck
+                            placeholder="Écrivez librement le texte à publier…"
+                            value={item.caption}
+                            onChange={(event) => update(item.key, { caption: event.target.value })}
+                          />
+                          {/* La même relecture qu'à la modification de la fiche : une seule règle, un seul composant. */}
+                          <TextReview
+                            value={item.caption}
+                            onChange={(next) => update(item.key, { caption: next })}
+                            label="la publication"
+                          />
+                        </div>
                       : <p className="rounded-xl bg-canvas p-4 text-xs leading-relaxed text-ink-faint">Pas de texte pour une story : le message se met dans l’image au montage.</p>}
                     <div><label className="label" htmlFor={`hashtags-${item.key}`}>Hashtags sélectionnés automatiquement</label><textarea id={`hashtags-${item.key}`} rows={2} className="field" value={item.hashtags} onChange={(event) => update(item.key, { hashtags: event.target.value })}/><p className="mt-1 flex items-center gap-1.5 text-xs text-ink-faint"><Icon name="layers" className="h-3.5 w-3.5 text-[#0759e6]"/>Sélection variée issue des 20 hashtags enregistrés dans le dossier client.</p></div>
                   </div>
