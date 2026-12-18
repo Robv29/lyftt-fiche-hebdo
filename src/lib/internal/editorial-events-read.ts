@@ -119,17 +119,10 @@ export async function readEditorialEventAlerts(
       return lifecycle.state === "active";
     })
     .map((row) => {
-      const contacts = (row.client_contacts as unknown as { first_name: string | null; receives_planning: boolean | null }[] | null) ?? [];
-      /*
-       * Le prénom de celui qui reçoit déjà le planning, à défaut le premier
-       * contact : c'est la personne à qui ce message sera envoyé.
-       */
-      const contact = contacts.find((entry) => entry.receives_planning) ?? contacts[0] ?? null;
       return {
         id: row.id as string,
         name: row.name as string,
         type: parseLyfttClientType(parseDossierSettings(typeof row.notes === "string" ? row.notes : null).clientType),
-        contactFirstName: contact?.first_name ?? null,
       };
     });
 
@@ -147,11 +140,7 @@ export async function readEditorialEventAlerts(
           id: client.id,
           name: client.name,
           typeLabel: typeLabel(client.type),
-          message: eventClientMessage({
-            upcoming: entry,
-            clientName: client.name,
-            contactFirstName: client.contactFirstName,
-          }),
+          message: eventClientMessage({ upcoming: entry, clientName: client.name }),
           copiedOn: copied.get(`${client.id}|${entry.event.id}|${entry.date}`) ?? null,
         })),
     }))

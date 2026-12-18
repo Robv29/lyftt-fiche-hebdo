@@ -450,10 +450,8 @@ export function typeLabel(type: LyfttClientType | null): string | null {
 export function eventClientMessage(input: {
   upcoming: UpcomingEvent;
   clientName: string;
-  /** Prénom du contact, quand on l'a : « Bonjour Karim » vaut mieux que « Bonjour ». */
-  contactFirstName: string | null;
 }): string {
-  const { upcoming, clientName, contactFirstName } = input;
+  const { upcoming, clientName } = input;
   const when = formatEventDate(upcoming.date, upcoming.event.approximate);
   /*
    * Sous deux semaines, la date limite est aujourd'hui même : écrire « avant le
@@ -464,20 +462,22 @@ export function eventClientMessage(input: {
   const deadline = urgent
     ? "dites-nous vite"
     : `dites-nous avant le ${SHORT_DATE.format(new Date(`${upcoming.decideBy}T00:00:00Z`))}`;
-  const hello = contactFirstName && contactFirstName.trim().length > 0
-    ? `Bonjour ${contactFirstName.trim()},`
-    : "Bonjour,";
-
+  /*
+   * « Hello ! », sans prénom et sans signature.
+   *
+   * Le message se copie dans la conversation déjà ouverte avec le client —
+   * WhatsApp, le plus souvent. Un prénom y est redondant (on sait à qui on
+   * écrit) et devient faux dès qu'un groupe compte deux personnes ; une
+   * signature, dans un fil où le nom de l'agence est en haut de l'écran, donne
+   * le ton d'un publipostage. Ce qui reste est ce qu'on dirait de vive voix.
+   */
   return [
-    hello,
+    "Hello !",
     "",
     `${upcoming.event.label}, c’est ${when} — dans ${upcoming.daysUntil} jour${upcoming.daysUntil > 1 ? "s" : ""}.`,
     "",
     `Pour ${clientName}, c’est l’occasion ${elide(upcoming.event.angle)}${upcoming.event.angle}.`,
     "",
     `Si vous voulez qu’on le prépare, ${deadline} ce que vous souhaitez mettre en avant : on cale le tournage et les publications derrière.`,
-    "",
-    "Belle journée,",
-    "L’équipe LYFTT",
   ].join("\n");
 }

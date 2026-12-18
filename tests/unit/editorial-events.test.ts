@@ -132,20 +132,32 @@ describe("qui est concerné", () => {
 describe("le message à copier", () => {
   const upcoming = upcomingEvents("2026-01-20").find((entry) => entry.event.id === "saint-valentin")!;
 
-  it("nomme le contact, le client, la date et la date limite", () => {
-    const message = eventClientMessage({ upcoming, clientName: "Le Comptoir", contactFirstName: "Karim" });
-    expect(message).toContain("Bonjour Karim,");
+  it("nomme le client, la date et la date limite", () => {
+    const message = eventClientMessage({ upcoming, clientName: "Le Comptoir" });
     expect(message).toContain("Le Comptoir");
     expect(message).toContain("samedi 14 février");
     expect(message).toContain("dans 25 jours");
     expect(message).toContain("dites-nous avant le 31 janvier");
-    expect(message).toContain("L’équipe LYFTT");
   });
 
-  it("salue sans prénom quand on n'en a pas", () => {
-    const message = eventClientMessage({ upcoming, clientName: "Le Comptoir", contactFirstName: null });
-    expect(message.startsWith("Bonjour,")).toBe(true);
-    expect(eventClientMessage({ upcoming, clientName: "X", contactFirstName: "  " }).startsWith("Bonjour,")).toBe(true);
+  /*
+   * Le message se colle dans la conversation déjà ouverte avec le client. Un
+   * prénom y est redondant et devient faux dès qu'un groupe compte deux
+   * personnes ; une signature, dans un fil où le nom de l'agence est en haut de
+   * l'écran, donne le ton d'un publipostage.
+   */
+  it("commence par « Hello ! », sans prénom", () => {
+    const message = eventClientMessage({ upcoming, clientName: "Le Comptoir" });
+    expect(message.startsWith("Hello !")).toBe(true);
+    expect(message).not.toMatch(/Bonjour/);
+  });
+
+  it("ne se signe pas", () => {
+    const message = eventClientMessage({ upcoming, clientName: "Le Comptoir" });
+    expect(message).not.toContain("LYFTT");
+    expect(message).not.toMatch(/Belle journée|Cordialement|L’équipe/);
+    // Il finit sur ce qu'on attend du client, pas sur une formule.
+    expect(message.trimEnd().endsWith("derrière.")).toBe(true);
   });
 
   /*
@@ -154,7 +166,7 @@ describe("le message à copier", () => {
    */
   it("ne chiffre jamais un montant", () => {
     for (const entry of upcomingEvents("2026-01-20")) {
-      const message = eventClientMessage({ upcoming: entry, clientName: "Client", contactFirstName: null });
+      const message = eventClientMessage({ upcoming: entry, clientName: "Client" });
       expect(message).not.toMatch(/€|euro|budget|tarif|prix/i);
     }
   });
@@ -171,7 +183,6 @@ describe("le message à copier", () => {
       const message = eventClientMessage({
         upcoming: { event: entry, date: "2027-06-01", daysUntil: 20, decideBy: "2027-05-18" },
         clientName: "Client",
-        contactFirstName: null,
       });
       expect(message).not.toMatch(/occasion de [aeiouéèêh]/i);
     }
@@ -185,7 +196,7 @@ describe("le message à copier", () => {
 
   it("ne date pas la réponse au jour même : sous deux semaines, c'est maintenant", () => {
     const noel = upcomingEvents("2026-12-18").find((entry) => entry.event.id === "noel")!;
-    const message = eventClientMessage({ upcoming: noel, clientName: "X", contactFirstName: null });
+    const message = eventClientMessage({ upcoming: noel, clientName: "X" });
     expect(message).toContain("dites-nous vite");
     expect(message).not.toContain("avant le 18 décembre");
   });
