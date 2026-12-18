@@ -139,6 +139,13 @@ describe("e-mail du bilan mensuel", () => {
     const text = buildFollowUpText(input);
     expect(text).toContain("Bonjour Jean,");
     expect(text).toContain(FOLLOW_UP_BOOKING_URL);
+    /*
+     * L'agence a quitté Calendly pour Cal.com en décembre 2026. Un lien resté
+     * sur l'ancien agenda n'échoue pas : il ouvre une page qui ne propose plus
+     * aucun créneau, et le client croit avoir réservé.
+     */
+    expect(FOLLOW_UP_BOOKING_URL).toContain("https://cal.com/");
+    expect(FOLLOW_UP_BOOKING_URL).not.toContain("calendly");
     expect(buildFollowUpText({ ...input, firstName: null })).toContain("Bonjour,");
   });
 

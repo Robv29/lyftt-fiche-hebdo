@@ -16,6 +16,7 @@ export const LYFTT_CLIENT_TYPE_IDS = [
   "beaute",
   "paysagiste",
   "artisan",
+  "formation",
   "lyftt",
   "automobile",
 ] as const;
@@ -39,6 +40,7 @@ export const LYFTT_CLIENT_TYPES: ReadonlyArray<{
   { id: "beaute", label: "Beauté & bien-être", examples: "institut, spa, soins" },
   { id: "paysagiste", label: "Paysage & extérieur", examples: "paysagiste, jardin, terrasse" },
   { id: "artisan", label: "Artisan & entreprise locale", examples: "bâtiment, atelier, savoir-faire" },
+  { id: "formation", label: "Formation, coaching & conseil", examples: "formation, coaching, accompagnement" },
   // La communication de l'agence elle-même, traitée comme un dossier client.
   { id: "automobile", label: "Automobile & nettoyage", examples: "nettoyage auto, detailing, préparation esthétique" },
   { id: "lyftt", label: "LYFTT — communication de l’agence", examples: "agence, social media, coulisses" },
@@ -138,6 +140,18 @@ const LYFTT_HASHTAG_PRESETS: Record<LyfttClientType, readonly string[]> = {
     "#Paysagiste", "#AmenagementExterieur", "#Jardin", "#CreationJardin", "#EntretienJardin",
     "#Terrasse", "#EspaceVert", "#JardinSurMesure", "#SavoirFaire", "#Artisan",
     "#JardinPaysager", "#AmenagementPaysager", "#EntrepriseLocale", "#JardinEntretenu", "#InspirationJardin",
+  ],
+  /*
+   * Formation, coaching et conseil. Le seul métier du référentiel dont le
+   * public est une autre entreprise : on y parle à des dirigeants, des
+   * managers et des RH, le plus souvent sur LinkedIn. Aucun hashtag de lieu
+   * ni de « commerce local » — ce qui s'achète ici est une compétence, et la
+   * preuve attendue est la posture, pas la vitrine.
+   */
+  formation: [
+    "#Formation", "#FormationProfessionnelle", "#Coaching", "#CoachingProfessionnel", "#Management",
+    "#Leadership", "#PostureManageriale", "#ConduiteDuChangement", "#CohesionDEquipe", "#IntelligenceCollective",
+    "#QualiteDeVieAuTravail", "#DeveloppementDesCompetences", "#AccompagnementDirigeant", "#ManagementHumain", "#SavoirFaire",
   ],
   artisan: [
     "#Artisan", "#ArtisanLocal", "#SavoirFaire", "#FaitMain", "#ArtisanatFrancais",

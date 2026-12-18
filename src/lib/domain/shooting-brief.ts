@@ -94,6 +94,8 @@ export const BRIEF_FAMILY_BY_CLIENT_TYPE: Record<LyfttClientType, BriefFamily> =
   beaute: "theme_hook",
   loisirs: "theme_hook",
   paysagiste: "theme_hook",
+  // Une compétence ne se filme pas comme un lieu : elle s'énonce.
+  formation: "theme_hook",
   lyftt: "theme_hook",
 };
 

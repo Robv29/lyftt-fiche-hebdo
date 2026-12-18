@@ -8,8 +8,21 @@ import { clientLifecycle, todayInParis, type ClientKind } from "./client-lifecyc
  * quoi se décide ici, sans réseau, pour pouvoir être testé sans rien envoyer.
  */
 
+/**
+ * Lien de réservation de l'agenda de Théo.
+ *
+ * Sur Cal.com depuis décembre 2026 — l'agence a changé d'agenda. Une seule
+ * déclaration pour toute l'app : le bilan mensuel, les rendez-vous de suivi et
+ * tout ce qui viendra l'importent d'ici. Un lien recopié dans un deuxième
+ * fichier est un lien qui restera sur l'ancien agenda le jour du prochain
+ * changement, et personne ne s'apercevra que ces messages-là ne mènent nulle
+ * part.
+ *
+ * Les réservations reviennent dans l'app par le webhook signé
+ * `/api/rendez-vous/cal`, qui les inscrit dans `client_monthly_points`.
+ */
 export const FOLLOW_UP_BOOKING_URL =
-  "https://calendly.com/theo-simbert-lyftt/agence-lyftt-bilan-mensuel";
+  "https://cal.com/theo-simbert-ffrr2b/agence-lyftt-bilan-mensuel";
 
 /** Jour d'envoi dans le mois. */
 export const FOLLOW_UP_DAY = 5;

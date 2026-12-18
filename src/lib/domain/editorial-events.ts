@@ -183,7 +183,9 @@ export const EDITORIAL_EVENTS: readonly EditorialEvent[] = [
     id: "rentree",
     label: "Rentrée",
     rule: { kind: "fixe", month: 9, day: 1 },
-    types: ["commerce", "restaurant", "loisirs", "beaute", "artisan", "cuisiniste"],
+    // La formation y a sa place : septembre est le mois où les plans de
+    // formation et les budgets d'accompagnement se décident pour l'année.
+    types: ["commerce", "restaurant", "loisirs", "beaute", "artisan", "cuisiniste", "formation"],
     angle: "reprendre la parole : nouveaux horaires, nouveautés, et ce qui a changé cet été",
     approximate: true,
   },

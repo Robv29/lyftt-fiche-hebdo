@@ -40,7 +40,7 @@ import { FOLLOW_UP_BOOKING_URL } from "./monthly-follow-up";
  *
  * C'est le même rendez-vous avec la même personne que le bilan mensuel : le
  * lien est donc **importé**, pas recopié. Si l'agenda de Théo devait un jour
- * distinguer les deux dans Calendly, c'est ici — et ici seulement — qu'une
+ * distinguer les deux dans Cal.com, c'est ici — et ici seulement — qu'une
  * nouvelle constante serait déclarée.
  */
 export const TRACKING_BOOKING_URL = FOLLOW_UP_BOOKING_URL;
