@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { updateClient, type ClientActionResult } from "../actions";
 import { Icon } from "@/components/Icon";
+import type { DossierGap } from "@/lib/domain/client-dossier";
 import { ClientLogoField } from "@/components/ClientLogoField";
 import { SOCIAL_NETWORKS, SOCIAL_NETWORK_LABELS, type SocialNetwork } from "@/lib/domain/types";
 import { WEEKDAY_LABELS } from "@/lib/domain/planning";
@@ -67,9 +68,31 @@ function fiveHashtags(values: string[]): string[] {
   return Array.from({ length: 5 }, (_, index) => values[index]?.replace(/^#+/, "") ?? "");
 }
 
-export function ClientEditor({ initial, managers }: { initial: EditableClient; managers: { id: string; name: string }[] }) {
+export function ClientEditor({
+  initial,
+  managers,
+  gaps = [],
+}: {
+  initial: EditableClient;
+  managers: { id: string; name: string }[];
+  /**
+   * Ce qui manque au dossier, avec de quoi le corriger.
+   *
+   * Le guide vit **dans** ce composant parce que c'est lui qui ouvre l'écran :
+   * conduire à un champ depuis l'extérieur aurait demandé de partager l'état
+   * d'ouverture entre deux composants, et deux détenteurs d'un même état
+   * finissent toujours par ne plus être d'accord.
+   */
+  gaps?: DossierGap[];
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  /*
+   * Le champ vers lequel on vient d'être conduit : on l'éclaire une seconde,
+   * sans quoi on arrive au milieu d'un formulaire de huit sections sans savoir
+   * lequel des quatre champs visibles était visé.
+   */
+  const [aimed, setAimed] = useState<string | null>(null);
   // Liste éditable : ajouts et retraits sont appliqués en une seule sauvegarde.
   const [editedContacts, setEditedContacts] = useState(() =>
     initial.contacts.map((contact, index) => ({ ...contact, key: `c${index}` })),
@@ -117,8 +140,30 @@ export function ClientEditor({ initial, managers }: { initial: EditableClient; m
   const hashtagError = customKeys.some((key, index) => Boolean(key) && (baseKeys.has(key) || customKeys.indexOf(key) !== index));
   const hashtagsReady = normalizedCustom.filter(Boolean).length === 5 && !hashtagError;
 
+  /**
+   * Conduire au champ qui manque.
+   *
+   * Ouvre l'écran si besoin, puis fait défiler jusqu'au champ et y pose le
+   * curseur. Le délai laisse le panneau se monter : sans lui, `getElementById`
+   * cherche un champ qui n'existe pas encore et le bouton ne fait rien — ce qui
+   * est exactement ce qu'un guide ne doit jamais faire.
+   */
+  const goToField = (field: string) => {
+    if (field.length === 0) return;
+    setOpen(true);
+    setFeedback(null);
+    setAimed(field);
+    window.setTimeout(() => {
+      const target = document.getElementById(field);
+      if (!target) return;
+      target.scrollIntoView({ block: "center", behavior: "smooth" });
+      if (target instanceof HTMLElement) target.focus({ preventScroll: true });
+    }, open ? 60 : 180);
+  };
+
   const resetAndClose = () => {
     setOpen(false);
+    setAimed(null);
     setFeedback(null);
     setTacit(initial.validation.approvalPolicy === "tacit_allowed");
     setClientType(initial.brand.clientType);
@@ -141,7 +186,27 @@ export function ClientEditor({ initial, managers }: { initial: EditableClient; m
     <>
       <button ref={triggerRef} type="button" className="btn-secondary sm:w-auto" onClick={() => { setOpen(true); setFeedback(null); }}>
         <Icon name="settings" className="h-4 w-4"/>Modifier le client
+        {/*
+          Le compte est écrit à côté de l'icône, jamais une pastille muette :
+          une pastille sans nombre oblige à ouvrir pour savoir si elle réclame
+          un champ ou douze.
+        */}
+        {gaps.length > 0 && (
+          <span className="ml-1.5 badge bg-state-changes/10 text-state-changes-ink">
+            {gaps.length} à compléter
+          </span>
+        )}
       </button>
+
+      {/*
+        Le champ vers lequel le guide vient de conduire s'éclaire, le temps
+        qu'on le voie. Sans cette lueur, on arrive au milieu du formulaire sans
+        savoir lequel des champs visibles était visé — le guide aurait conduit
+        quelque part sans dire où.
+      */}
+      {open && aimed !== null && (
+        <style>{`#${aimed}{box-shadow:0 0 0 3px rgba(183,98,0,.35);border-radius:12px;}`}</style>
+      )}
 
       {open && (
         <Portal>
@@ -168,6 +233,8 @@ export function ClientEditor({ initial, managers }: { initial: EditableClient; m
               >
                 <input type="hidden" name="clientId" value={initial.id}/>
                 {feedback?.message && <p className={`rounded-xl border px-4 py-3 text-sm ${feedback.ok ? "border-state-approved/30 bg-state-approved/5 text-state-approved-ink" : "border-state-changes/30 bg-state-changes/5 text-state-changes-ink"}`}>{feedback.message}</p>}
+
+                <DossierGuide gaps={gaps} onGo={goToField}/>
 
                 <section>
                   <p className="eyebrow">Informations principales</p>
@@ -236,12 +303,12 @@ export function ClientEditor({ initial, managers }: { initial: EditableClient; m
                   </div>
                 </section>
 
-                <fieldset>
+                <fieldset id="edit-networks" tabIndex={-1}>
                   <legend className="eyebrow">Réseaux diffusés</legend>
                   <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{SOCIAL_NETWORKS.map((network) => <label key={network} className="choice-chip"><input type="checkbox" name="networks" value={network} defaultChecked={initial.networks.includes(network)}/>{SOCIAL_NETWORK_LABELS[network]}</label>)}</div>
                 </fieldset>
 
-                <fieldset>
+                <fieldset id="edit-days" tabIndex={-1}>
                   <legend className="eyebrow">Jours de publication</legend>
                   <p className="mt-1 text-xs text-ink-faint">Les prochaines fiches seront préprogrammées sur ces jours.</p>
                   <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
@@ -414,4 +481,68 @@ export function ClientEditor({ initial, managers }: { initial: EditableClient; m
       )}
     </>
   );
+}
+
+/**
+ * Le guide de la fiche à compléter.
+ *
+ * « Fiche à compléter : il manque sa typologie, ses 5 hashtags » disait quoi
+ * manquait, et rien d'autre. Il fallait ensuite trouver le champ dans huit
+ * sections, deviner ce qu'on attendait comme réponse, et comprendre pourquoi ça
+ * comptait. Le plus souvent, on refermait sans rien remplir.
+ *
+ * Ici chaque manque est une étape : ce que c'est, ce qui ne marche pas tant
+ * que c'est vide, un exemple pris chez un vrai métier, et un bouton qui conduit
+ * au champ. L'ordre est celui du formulaire, pas celui de l'urgence : remplir
+ * de haut en bas est la seule manière de ne pas tourner en rond.
+ */
+function DossierGuide({ gaps, onGo }: { gaps: DossierGap[]; onGo: (field: string) => void }) {
+  // Fiche complète : le guide disparaît. Un guide qui félicite est un guide qu'on apprend à sauter.
+  if (gaps.length === 0) return null;
+
+  return (
+    <section className="rounded-2xl border border-state-progress/30 bg-state-progress/[0.06] p-4">
+      <p className="flex flex-wrap items-center gap-2">
+        <Icon name="warning" className="h-4 w-4 shrink-0 text-state-progress-ink"/>
+        <span className="font-semibold text-state-progress-ink">
+          {gaps.length} point{gaps.length > 1 ? "s" : ""} à compléter
+        </span>
+        <span className="text-sm text-ink-soft">— c’est ce que signale le point rouge sur « Clients ».</span>
+      </p>
+      <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">
+        Remplissez de haut en bas, puis enregistrez une seule fois en bas de l’écran.
+      </p>
+      <ol className="mt-3 space-y-2.5">
+        {gaps.map((gap, index) => (
+          <li key={gap.key} className="rounded-xl border bg-white px-3.5 py-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">
+                  <span className="mr-1.5 text-ink-faint">{index + 1}.</span>
+                  {capitalize(gap.label)}
+                </p>
+                <p className="mt-0.5 text-xs text-ink-faint">{gap.section}</p>
+              </div>
+              {gap.field.length > 0 ? (
+                <button type="button" className="btn-secondary text-xs" onClick={() => onGo(gap.field)}>
+                  Aller au champ
+                </button>
+              ) : (
+                <span className="badge bg-canvas text-ink-faint">Pas modifiable ici</span>
+              )}
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-ink-soft">{gap.why}</p>
+            <p className="mt-1.5 text-xs leading-relaxed text-ink-faint">
+              <span className="font-semibold">Exemple&nbsp;:</span> {gap.example}
+            </p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/** « sa typologie » → « Sa typologie » : une étape numérotée commence par une majuscule. */
+function capitalize(text: string): string {
+  return text.length === 0 ? text : text[0]!.toUpperCase() + text.slice(1);
 }

@@ -4,6 +4,7 @@ import {
   announcedRhythm,
   announcedRhythmLine,
   clientDossierComplete,
+  dossierGaps,
   clientDossierGaps,
   clientDossierLine,
   parseDossierSettings,
@@ -167,5 +168,51 @@ describe("la lecture des réglages", () => {
     expect(settings.city).toBe("Toulouse");
     expect(settings.customHashtags).toEqual(["#a"]);
     expect(settings.announcedMonthlyPublications).toBe(6);
+  });
+});
+
+describe("le guide de la fiche à compléter", () => {
+  const empty = {
+    kind: "gestion" as const,
+    hasLogo: false,
+    contactCount: 0,
+    hasManager: false,
+    whatsappGroup: null,
+    settings: {},
+  };
+
+  /*
+   * Le guide conduit au champ au lieu de le décrire. Un identifiant faux n'est
+   * pas une erreur visible : le bouton ne fait rien, et c'est exactement ce
+   * qu'un guide ne doit jamais faire.
+   */
+  it("donne à chaque manque un champ, une section, un pourquoi et un exemple", () => {
+    const gaps = dossierGaps(empty);
+    expect(gaps.length).toBeGreaterThan(10);
+    for (const gap of gaps) {
+      expect(gap.key.length).toBeGreaterThan(0);
+      expect(gap.section.length).toBeGreaterThan(2);
+      expect(gap.why.length).toBeGreaterThan(20);
+      expect(gap.example.length).toBeGreaterThan(5);
+      // Seule la prestation d'un client ponctuel n'a pas de champ modifiable.
+      expect(gap.field.startsWith("edit-")).toBe(true);
+    }
+  });
+
+  it("dit quand un manque ne se corrige pas sur cet écran", () => {
+    const gaps = dossierGaps({ ...empty, kind: "ponctuel" });
+    const prestation = gaps.find((gap) => gap.key === "prestation");
+    expect(prestation).toBeDefined();
+    expect(prestation!.field).toBe("");
+    expect(prestation!.section).toContain("non modifiable");
+  });
+
+  it("garde les libellés de la pastille identiques au guide", () => {
+    expect(clientDossierGaps(empty)).toEqual(dossierGaps(empty).map((gap) => gap.label));
+  });
+
+  it("ne nomme jamais deux fois la même clé", () => {
+    const keys = dossierGaps(empty).map((gap) => gap.key);
+    expect(new Set(keys).size).toBe(keys.length);
   });
 });

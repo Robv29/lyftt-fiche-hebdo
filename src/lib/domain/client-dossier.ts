@@ -112,41 +112,214 @@ function filledList(value: unknown, min = 1): boolean {
 }
 
 /**
- * Ce qui manque au dossier, **en français et dans l'ordre où on le remplit**.
+ * Un manque du dossier, avec de quoi le corriger.
+ *
+ * Le libellé seul disait **quoi** manquait ; il ne disait ni où le remplir, ni
+ * à quoi ça sert, ni ce qu'on attend comme réponse. On ouvrait alors un écran
+ * de huit sections pour chercher un champ dont on ne connaissait pas le nom —
+ * et le plus souvent on refermait sans rien remplir.
+ *
+ * `field` est l'identifiant du champ dans l'écran de modification : c'est lui
+ * qui permet au guide d'y conduire au lieu de le décrire.
+ */
+export interface DossierGap {
+  /** Clé stable : le libellé peut être réécrit, pas elle. */
+  key: DossierGapKey;
+  /** Le manque, en français, tel qu'il se lit dans une phrase. */
+  label: string;
+  /**
+   * `id` du champ dans l'écran de modification du client.
+   *
+   * Vide quand le manque ne se corrige pas sur cet écran : le guide affiche
+   * alors l'étape sans bouton, plutôt que de proposer une marche dans le vide.
+   */
+  field: string;
+  /** La section de l'écran où il se trouve, pour celui qui cherche à l'œil. */
+  section: string;
+  /** Ce qui ne marche pas tant que c'est vide. Jamais une menace vague. */
+  why: string;
+  /** Un exemple de réponse juste, pris chez un vrai métier. */
+  example: string;
+}
+
+export type DossierGapKey =
+  | "contact" | "logo" | "activite" | "ville" | "code_postal" | "typologie"
+  | "prestation" | "manager" | "clientele" | "ton" | "mots_cles" | "hashtags"
+  | "reseaux" | "jours" | "rythme" | "whatsapp";
+
+/**
+ * Le catalogue des manques : une entrée par clé, et c'est la seule.
+ *
+ * `clientDossierGaps` en dérive ses libellés, le guide y lit où aller. Deux
+ * listes auraient divergé au premier champ renommé, et c'est le guide — celui
+ * qu'on suit sans réfléchir — qui aurait conduit au mauvais endroit.
+ */
+const GAP_CATALOGUE: Readonly<Record<DossierGapKey, Omit<DossierGap, "key">>> = {
+  contact: {
+    label: "le contact du client",
+    field: "edit-first-c0",
+    section: "Contacts",
+    why: "Sans contact, personne ne reçoit le planning ni les fiches : le client ne voit rien de ce qu’on prépare.",
+    example: "Prénom, nom, téléphone et e-mail de la personne qui valide — pas l’adresse générale contact@.",
+  },
+  logo: {
+    label: "son logo",
+    field: "edit-client-logo",
+    section: "Identité",
+    why: "Le logo sort sur le planning client et en en-tête du PDF remis au cadreur.",
+    example: "Un PNG à fond transparent, pris sur le site du client ou demandé dans le groupe WhatsApp.",
+  },
+  activite: {
+    label: "son activité",
+    field: "edit-activity",
+    section: "Marque",
+    why: "L’activité nourrit les propositions de sujets et les hashtags de métier.",
+    example: "« Restaurant de cuisine provençale, 40 couverts, terrasse l’été »",
+  },
+  ville: {
+    label: "sa ville",
+    field: "edit-city",
+    section: "Marque",
+    why: "La ville sert aux hashtags locaux et au regroupement des tournages par secteur.",
+    example: "« Narbonne » — la ville où le client reçoit, pas celle de son siège.",
+  },
+  code_postal: {
+    label: "son code postal",
+    field: "edit-postal",
+    section: "Marque",
+    why: "Le code postal place le client sur la carte des implantations et groupe les tournages d’une même tournée.",
+    example: "« 11100 » — cinq chiffres, celui de l’adresse où l’on tourne.",
+  },
+  typologie: {
+    label: "sa typologie",
+    field: "edit-client-type",
+    section: "Typologie et hashtags",
+    why: "La typologie choisit la bibliothèque de hashtags, la famille de brief de tournage et les événements du calendrier qu’on lui propose.",
+    example: "« Restaurant & brasserie » pour une brasserie, « Commerce local » pour une boutique.",
+  },
+  prestation: {
+    label: "la prestation vendue",
+    /*
+     * Aucun champ : la prestation d'un client ponctuel se saisit à la création
+     * et ne se modifie nulle part ensuite. Le guide le dit au lieu de conduire
+     * vers un champ qui n'existe pas — une marche dans le vide fait plus de
+     * mal qu'un manque signalé.
+     */
+    field: "",
+    section: "À la création du dossier (non modifiable ensuite)",
+    why: "Sans prestation écrite, personne ne sait ce qui a été vendu ni quand le travail est fini.",
+    example: "« Shooting photo d’une demi-journée, 25 photos retouchées livrées sous 10 jours »",
+  },
+  manager: {
+    label: "son community manager référent",
+    field: "edit-manager",
+    section: "Identité",
+    why: "Sans référent, la fiche hebdomadaire n’a pas d’auteur : elle n’apparaît dans la charge de personne.",
+    example: "Celui qui écrit ses publications chaque semaine, pas celui qui a signé le client.",
+  },
+  clientele: {
+    label: "sa clientèle cible",
+    field: "edit-audience",
+    section: "Marque",
+    why: "La clientèle cible oriente le ton des textes et le choix des sujets proposés.",
+    example: "« Familles et couples du bassin, 30-60 ans, qui sortent le week-end »",
+  },
+  ton: {
+    label: "son ton de communication",
+    field: "edit-tone",
+    section: "Marque",
+    why: "Le ton est repris dans les textes des publications : sans lui, chacun écrit au sien.",
+    example: "« Chaleureux et proche » pour un bistrot de quartier, « Premium et élégant » pour un hôtel.",
+  },
+  mots_cles: {
+    label: "ses mots-clés",
+    field: "edit-keywords",
+    section: "Marque",
+    why: "Les produits et services nommés ici deviennent les sujets qu’on propose au tournage.",
+    example: "« burrata, plancha, menu du midi, terrasse ombragée, brunch du dimanche »",
+  },
+  hashtags: {
+    label: "ses 5 hashtags",
+    field: "edit-hashtag-0",
+    section: "Typologie et hashtags",
+    why: "Ces cinq-là partent sous chaque publication, en plus de ceux du métier et de la ville.",
+    example: "Le nom du client, son quartier, sa spécialité : #lecomptoirdumarche #narbonne #cuisinemaison",
+  },
+  reseaux: {
+    label: "ses réseaux",
+    field: "edit-networks",
+    section: "Réseaux et publication",
+    why: "Les réseaux cochés décident où chaque publication part : aucun coché, aucune destination.",
+    example: "Instagram et Facebook pour la plupart ; ajoutez TikTok seulement si le client y publie vraiment.",
+  },
+  jours: {
+    label: "ses jours de publication",
+    field: "edit-days",
+    section: "Réseaux et publication",
+    why: "Les jours de publication construisent le planning de la semaine : sans eux, les dates sont à poser à la main.",
+    example: "Mardi et vendredi pour deux publications par semaine.",
+  },
+  rythme: {
+    label: "son rythme mensuel vendu",
+    field: "edit-photo",
+    section: "Rythme vendu",
+    why: "Le rythme vendu fixe ce qu’on doit produire chaque mois, les quantités proposées au tournage, et ce que la fiche attend.",
+    example: "4 photos, 2 vidéos, 8 stories : ce qui est écrit au contrat, pas ce qu’on a fait le mois dernier.",
+  },
+  whatsapp: {
+    label: "son groupe WhatsApp",
+    field: "edit-whatsapp",
+    section: "Validation et WhatsApp",
+    why: "Le nom exact du groupe permet de retrouver la conversation où les validations sont demandées.",
+    example: "Recopiez le nom affiché dans WhatsApp : « LYFTT × Le Comptoir » — sans numéro ni lien d’invitation.",
+  },
+};
+
+/**
+ * Ce qui manque au dossier, **dans l'ordre où on le remplit**.
  *
  * Une liste de motifs, jamais un booléen seul : « fiche incomplète » n'a jamais
  * fait remplir une fiche — c'est le même raisonnement que pour le brief d'un
  * shooting, et les deux écrans se lisent le lundi matin.
  */
-export function clientDossierGaps(row: ClientDossierRow): string[] {
-  const gaps: string[] = [];
+export function dossierGaps(row: ClientDossierRow): DossierGap[] {
+  const keys: DossierGapKey[] = [];
   const settings = row.settings;
 
-  if (row.contactCount <= 0) gaps.push("le contact du client");
-  if (!row.hasLogo) gaps.push("son logo");
-  if (!filled(settings.activity, 2)) gaps.push("son activité");
-  if (!filled(settings.city, 2)) gaps.push("sa ville");
-  if (!filled(settings.postalCode, 5)) gaps.push("son code postal");
-  if (!filled(settings.clientType)) gaps.push("sa typologie");
+  if (row.contactCount <= 0) keys.push("contact");
+  if (!row.hasLogo) keys.push("logo");
+  if (!filled(settings.activity, 2)) keys.push("activite");
+  if (!filled(settings.city, 2)) keys.push("ville");
+  if (!filled(settings.postalCode, 5)) keys.push("code_postal");
+  if (!filled(settings.clientType)) keys.push("typologie");
 
   if (row.kind === "ponctuel") {
-    if (!filled(settings.prestationPonctuelle, 3)) gaps.push("la prestation vendue");
-    return gaps;
+    if (!filled(settings.prestationPonctuelle, 3)) keys.push("prestation");
+    return keys.map(describeGap);
   }
 
-  if (!row.hasManager) gaps.push("son community manager référent");
-  if (!filled(settings.audience, 3)) gaps.push("sa clientèle cible");
-  if (!filled(settings.tone)) gaps.push("son ton de communication");
-  if (!filled(settings.keywords, 3)) gaps.push("ses mots-clés");
-  if (!filledList(settings.customHashtags, 5)) gaps.push("ses 5 hashtags");
-  if (!filledList(settings.defaultNetworks)) gaps.push("ses réseaux");
+  if (!row.hasManager) keys.push("manager");
+  if (!filled(settings.audience, 3)) keys.push("clientele");
+  if (!filled(settings.tone)) keys.push("ton");
+  if (!filled(settings.keywords, 3)) keys.push("mots_cles");
+  if (!filledList(settings.customHashtags, 5)) keys.push("hashtags");
+  if (!filledList(settings.defaultNetworks)) keys.push("reseaux");
   if (!Array.isArray(settings.publicationWeekdays) || settings.publicationWeekdays.length === 0) {
-    gaps.push("ses jours de publication");
+    keys.push("jours");
   }
-  if (!cadenceSold(settings)) gaps.push("son rythme mensuel vendu");
-  if (!filled(row.whatsappGroup, 2)) gaps.push("son groupe WhatsApp");
+  if (!cadenceSold(settings)) keys.push("rythme");
+  if (!filled(row.whatsappGroup, 2)) keys.push("whatsapp");
 
-  return gaps;
+  return keys.map(describeGap);
+}
+
+function describeGap(key: DossierGapKey): DossierGap {
+  return { key, ...GAP_CATALOGUE[key] };
+}
+
+/** Les mêmes manques, réduits à leur libellé : la pastille et les cartes. */
+export function clientDossierGaps(row: ClientDossierRow): string[] {
+  return dossierGaps(row).map((gap) => gap.label);
 }
 
 /** Au moins une prestation vendue par mois : sinon il n'y a rien à produire. */

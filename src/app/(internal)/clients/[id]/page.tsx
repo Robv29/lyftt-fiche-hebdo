@@ -10,6 +10,7 @@ import { ClientEditor } from "./ClientEditor";
 import { resolveClientLogoUrl } from "@/lib/media/client-logo";
 import { normalizeWeekdays } from "@/lib/domain/planning";
 import { DeleteClient } from "./DeleteClient";
+import { dossierGaps, parseDossierSettings } from "@/lib/domain/client-dossier";
 import {
   formatEuros,
   parseCustomMonthly,
@@ -35,6 +36,20 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const contacts = client.client_contacts as unknown as {id:string;first_name:string;last_name:string|null;email:string|null;phone:string|null;role_label:string|null;is_primary:boolean}[];
   const sheets = (client.weekly_sheets as unknown as {id:string;iso_week:number;iso_year:number;status:string;period_start:string;weekly_sheet_items:{id:string;publication_type:string;format:string;hashtags:string[]}[]}[]).sort((a,b)=>b.period_start.localeCompare(a.period_start));
   const assignments = client.client_assignments as unknown as {role:string;profiles:{id:string;full_name:string}|null}[];
+  /*
+   * Ce qui manque à la fiche, déduit des champs vides par la règle du domaine —
+   * la même qui allume le point rouge du menu. Le guide de l'écran de
+   * modification s'y branche : si les deux comptaient chacun de leur côté, le
+   * guide finirait par réclamer un champ que la pastille ne réclame plus.
+   */
+  const gaps = dossierGaps({
+    kind: parseClientKind(client.client_kind),
+    hasLogo: typeof client.logo_url === "string" && client.logo_url.trim().length > 0,
+    contactCount: contacts?.length ?? 0,
+    hasManager: assignments.some((assignment) => assignment.role === "community_manager"),
+    whatsappGroup: client.whatsapp_group_name ?? null,
+    settings: parseDossierSettings(typeof client.notes === "string" ? client.notes : null),
+  });
   const primaryContact = contacts.find((contact)=>contact.is_primary) ?? contacts[0];
   const communityManager = assignments.find((assignment)=>assignment.role === "community_manager");
   let settings: {
@@ -142,7 +157,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
       cadence, publicationWeekdays, shooting, customMonthly, baseFeeCents,
       validation:{ deadlineWeekday:client.validation_deadline_weekday, deadlineTime:String(client.validation_deadline_time), approvalPolicy:client.approval_policy as "explicit_required"|"tacit_allowed", tacitNotice:client.tacit_approval_notice ?? "Sans retour avant cette échéance, les contenus seront considérés comme validés, selon les modalités prévues ensemble.", whatsappGroup:client.whatsapp_group_name ?? "", postSignature:client.post_signature ?? "" },
       customHashtags,
-    }} managers={(managers ?? []).map((manager)=>({id:manager.id,name:manager.full_name}))}/>}</div></header>
+    }} managers={(managers ?? []).map((manager)=>({id:manager.id,name:manager.full_name}))} gaps={gaps}/>}</div></header>
     <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
       <div className="space-y-6">
         {oneShot ? (
