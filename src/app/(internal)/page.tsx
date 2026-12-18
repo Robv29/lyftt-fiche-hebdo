@@ -27,6 +27,7 @@ import { WeeklyAdviceCard } from "./WeeklyAdviceCard";
 import { WeeklyAdviceCompute } from "./WeeklyAdviceCompute";
 import { TrackingReportReminders, type TrackingReportReminderRow } from "./TrackingReportReminders";
 import { EditorialEventAlerts } from "./EditorialEventAlerts";
+import { DashboardPanels, type DashboardPanel } from "./DashboardPanels";
 import { readEditorialEventAlerts } from "@/lib/internal/editorial-events-read";
 import { findTrackingProduct, trackingMonthLabel } from "@/lib/domain/monthly-tracking";
 
@@ -370,8 +371,90 @@ export default async function DashboardPage() {
   const greetingDate = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" }).format(new Date());
   const publicationProgress = publications.length ? Math.round((published / publications.length) * 100) : 100;
 
+  /*
+   * Les encarts du haut.
+   *
+   * Un encart n'a de bouton que s'il a quelque chose à montrer : la barre dit
+   * donc, à elle seule, ce qui attend aujourd'hui. Le compteur est celui que
+   * l'encart affiche lui-même — le recalculer ici ferait deux comptes d'une
+   * même chose, et c'est le bouton, celui qu'on lit sans ouvrir, qui finirait
+   * par mentir.
+   */
+  const eventsWaiting = eventAlerts.reduce(
+    (total, row) => total + row.clients.filter((client) => client.copiedOn === null).length,
+    0,
+  );
+  const lateReports = trackingReportRows.filter((row) => row.overdue).length;
+  const panels: DashboardPanel[] = [
+    {
+      key: "sante",
+      label: "Santé de l’agence",
+      icon: "chart",
+      badge: metrics.health.score === null ? "non notée" : `${metrics.health.score} %`,
+      tone: "calm",
+      content: <AgencyHealth metrics={metrics}/>,
+    },
+  ];
+  if (weeklyAdvice) {
+    panels.push({
+      key: "conseils",
+      label: "Conseils de la semaine",
+      icon: "spark",
+      badge: weeklyAdvice.advices.length > 0 ? `${weeklyAdvice.advices.length}` : null,
+      tone: weeklyAdvice.seen ? "calm" : "alert",
+      content: <WeeklyAdviceCard advice={weeklyAdvice}/>,
+    });
+  } else if (profile?.role === "super_admin") {
+    panels.push({
+      key: "conseils",
+      label: "Conseils de la semaine",
+      icon: "spark",
+      badge: "à calculer",
+      tone: "calm",
+      content: <WeeklyAdviceCompute/>,
+    });
+  }
+  if (trackingReportRows.length > 0) {
+    panels.push({
+      key: "comptes-rendus",
+      label: "Comptes rendus",
+      icon: "layers",
+      badge: `${trackingReportRows.length}`,
+      tone: lateReports > 0 ? "alert" : "calm",
+      content: <TrackingReportReminders rows={trackingReportRows}/>,
+    });
+  }
+  if (shootingRows.length > 0) {
+    panels.push({
+      key: "shootings",
+      label: "Shootings à planifier",
+      icon: "camera",
+      badge: `${shootingRows.length}`,
+      tone: "alert",
+      content: <ShootingReminders rows={shootingRows}/>,
+    });
+  }
+  if (eventAlerts.length > 0) {
+    panels.push({
+      key: "evenements",
+      label: "Événements à préparer",
+      icon: "calendar",
+      badge: eventsWaiting > 0 ? `${eventsWaiting} à proposer` : "tous proposés",
+      tone: eventsWaiting > 0 ? "alert" : "calm",
+      content: <EditorialEventAlerts rows={eventAlerts} canPropose={profile?.role !== "commercial"}/>,
+    });
+  }
+
   return (
     <div className="dashboard-page">
+      {/*
+        La barre des encarts, avant tout le reste : c'est d'ici qu'on ouvre la
+        santé, les conseils, les shootings et les événements, depuis n'importe
+        quel point de la page. Sur téléphone, ces encarts passaient sous le
+        reste et ne s'atteignaient qu'au bout d'un long défilement.
+      */}
+      <DashboardPanels panels={panels}/>
+
       {/*
         En-tête et indicateurs réunis.
         Ils occupaient deux blocs empilés — un bandeau de bienvenue, puis quatre
@@ -477,7 +560,7 @@ export default async function DashboardPage() {
         )}
       </section>
 
-      <div className="dashboard-bottom grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,.65fr)]">
+      <div className="dashboard-bottom grid gap-4">
         <section className="section-card">
           <div className="section-card-header">
             <div><p className="eyebrow">File d’intervention</p><h2 className="mt-1 font-semibold">Retours clients à traiter</h2></div>
@@ -510,30 +593,11 @@ export default async function DashboardPage() {
         </section>
 
         {/*
-          Colonne de droite : la santé de l'agence, puis les shootings. L'encart
-          de santé est toujours là ; les shootings n'apparaissent qu'à
-          l'approche d'une échéance, et la colonne ne reste donc jamais vide.
+          Ces encarts — santé, conseils, comptes rendus, shootings, événements —
+          sont désormais derrière les boutons de la barre du haut, et n'existent
+          qu'une fois, dans leur panneau. Les laisser aussi ici aurait dupliqué
+          les identifiants de leurs champs.
         */}
-        <div className="grid min-w-0 content-start gap-4 xl:gap-3">
-          <AgencyHealth metrics={metrics}/>
-          {/*
-            Les conseils juste sous le score : ils en sont l'explication. Rien
-            tant que la tâche du lundi n'a pas écrit sa ligne.
-          */}
-          {weeklyAdvice
-            ? <WeeklyAdviceCard advice={weeklyAdvice}/>
-            : profile?.role === "super_admin" && <WeeklyAdviceCompute/>}
-          {/* Rien à afficher tant qu'aucun compte rendu n'est ouvert. */}
-          <TrackingReportReminders rows={trackingReportRows}/>
-          {/* Rien à afficher tant qu'aucun shooting n'arrive à échéance. */}
-          <ShootingReminders rows={shootingRows}/>
-          {/*
-            Les rendez-vous du calendrier commercial, un mois à l'avance. Rien
-            à afficher hors de cette fenêtre : la plupart des semaines, l'encart
-            n'existe pas.
-          */}
-          <EditorialEventAlerts rows={eventAlerts} canPropose={profile?.role !== "commercial"}/>
-        </div>
       </div>
     </div>
   );

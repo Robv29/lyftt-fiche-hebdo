@@ -427,7 +427,13 @@
   .dashboard-page {
     min-height:0;
     display:grid;
-    grid-template-rows:auto auto minmax(0,1fr);
+    /*
+     * Quatre rangées : la barre des encarts, l'en-tête, les validations, puis
+     * le bas de page qui prend ce qui reste. La barre est arrivée en tête de
+     * page ; sans sa rangée, c'est le bas qui se serait retrouvé dans une
+     * rangée implicite et aurait cessé de s'étirer.
+     */
+    grid-template-rows:auto auto auto minmax(0,1fr);
     gap:12px;
   }
   .dashboard-hero { padding:16px 22px; border-radius:22px; }
