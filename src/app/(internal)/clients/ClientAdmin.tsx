@@ -30,6 +30,15 @@ import { WEEKDAY_LABELS } from "@/lib/domain/planning";
 import { formatEuros } from "@/lib/domain/budget";
 import { SIGNAL_SCALE } from "@/lib/domain/meeting-signal";
 import { clientDossierLine } from "@/lib/domain/client-dossier";
+import {
+  MONTHLY_POINT_WORDS,
+  currentMonthlyPointState,
+  monthlyPointLine,
+  monthlyPointSilent,
+  monthsWithoutPoint,
+  type MonthlyPoint,
+} from "@/lib/domain/monthly-point";
+import { setMonthlyPoint } from "./point-actions";
 
 type FieldErrors = Record<string, string> | undefined;
 
@@ -89,6 +98,12 @@ interface ClientRow {
    * qu'elle réclame envoie ouvrir vingt champs pour en trouver un.
    */
   dossierGaps: string[];
+  /**
+   * Le point mensuel de suivi : réservé par le client sur l'agenda de Théo, ou
+   * noté à la main. `proposedThisMonth` vient de la campagne d'envoi, pas de la
+   * même table : la proposition et la réservation sont deux faits distincts.
+   */
+  monthlyPoint: { points: MonthlyPoint[]; proposedThisMonth: boolean };
   contractStartDate: string | null;
   contractEndDate: string | null;
   pauseStartDate: string | null;
@@ -99,12 +114,15 @@ export function ClientAdmin({
   clients,
   managers,
   readOnly = false,
+  canSetPoint = false,
   prefillName = "",
   transmissionId = "",
   today,
 }: {
   clients: ClientRow[];
   managers: { id: string; name: string }[];
+  /** La direction note le point mensuel ; les autres le lisent. */
+  canSetPoint?: boolean;
   /*
    * Consultation seule : le commercial lit le portefeuille pour préparer ses
    * rendez-vous. Aucun levier d'écriture ne lui est présenté — ni création, ni
@@ -197,6 +215,14 @@ export function ClientAdmin({
    * plus n'a rien à compléter.
    */
   const incomplete = clients.filter((client) => client.isActive && client.dossierGaps.length > 0);
+  /*
+   * Classés du plus ancien silence au plus récent : c'est l'ordre dans lequel
+   * on décroche son téléphone.
+   */
+  const silentClients = clients
+    .filter((client) => client.isActive && client.kind === "gestion" && monthlyPointSilent(client.monthlyPoint.points, today))
+    .map((client) => ({ client, months: monthsWithoutPoint(client.monthlyPoint.points, today) ?? 0 }))
+    .sort((first, second) => second.months - first.months);
 
   return (
     <div className="space-y-5">
@@ -253,6 +279,36 @@ export function ClientAdmin({
                   {client.name}
                 </Link>
                 <span className="text-ink-soft"> — {clientDossierLine(client.dossierGaps).replace("Fiche à compléter : il manque ", "il manque ")}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/*
+        Les clients qu'on n'a pas vus depuis trois mois.
+        *
+        * La proposition part toute seule chaque mois, et c'est précisément le
+        * piège : douze e-mails sans jamais voir le client ressemblent à un
+        * suivi sans en être un. Trois mois de silence, c'est un client qu'on ne
+        * connaît plus — et c'est la définition d'un dossier qui s'en va.
+        */}
+      {!showForm && silentClients.length > 0 && (
+        <section className={`rounded-2xl border px-4 py-3.5 ${SIGNAL_SCALE.alert.panel}`}>
+          <p className="flex flex-wrap items-center gap-2">
+            <Icon name="calendar" className={`h-4 w-4 shrink-0 ${SIGNAL_SCALE.alert.text}`}/>
+            <span className={`font-semibold ${SIGNAL_SCALE.alert.text}`}>
+              {silentClients.length} client{silentClients.length > 1 ? "s" : ""} sans point depuis trois mois
+            </span>
+            <span className="text-sm text-ink-soft">— à appeler, l’e-mail ne suffit plus.</span>
+          </p>
+          <ul className="mt-2.5 space-y-1.5">
+            {silentClients.map(({ client, months }) => (
+              <li key={client.id} className="text-sm leading-relaxed">
+                <Link href={`/clients/${client.id}`} className="font-semibold underline-offset-2 hover:underline">
+                  {client.name}
+                </Link>
+                <span className="text-ink-soft"> — dernier point il y a {months} mois</span>
               </li>
             ))}
           </ul>
@@ -728,6 +784,54 @@ export function ClientAdmin({
                     <span>{clientDossierLine(client.dossierGaps)}</span>
                   </p>
                 )}
+                {/*
+                  Le point mensuel avec Théo. Réservé par le client sur
+                  l'agenda, ou noté ici à la main : l'agenda ignore qu'un
+                  rendez-vous a eu lieu, et ne reconnaît pas un client qui
+                  réserve avec une autre adresse que celle de son dossier.
+
+                  Un client ponctuel n'a pas de suivi mensuel : lui afficher
+                  « pas encore proposé » lui prêterait une gestion qu'il n'a pas.
+                */}
+                {client.kind === "gestion" && client.isActive && (() => {
+                  /*
+                    Le commercial n'a pas accès aux e-mails envoyés aux
+                    clients : pour lui, l'invitation est inconnue, et la ligne
+                    se borne à ce qui se constate — une réservation, ou pas.
+                  */
+                  const proposed = canSetPoint ? client.monthlyPoint.proposedThisMonth : null;
+                  const state = currentMonthlyPointState(client.monthlyPoint.points, proposed, today);
+                  const silent = monthlyPointSilent(client.monthlyPoint.points, today);
+                  const tone = state === "reserve" || state === "honore"
+                    ? SIGNAL_SCALE.ok
+                    : silent ? SIGNAL_SCALE.alert : SIGNAL_SCALE.neutral;
+                  return <div className="mt-2 border-t pt-2">
+                    <p className={`flex items-start gap-1.5 text-xs leading-relaxed ${tone.text}`}>
+                      <Icon name="calendar" className="mt-0.5 h-3.5 w-3.5 shrink-0"/>
+                      <span>
+                        <span className="font-semibold">Point mensuel</span>
+                        {" — "}
+                        {monthlyPointLine(client.monthlyPoint.points, proposed, today).toLowerCase()}
+                      </span>
+                    </p>
+                    {canSetPoint && (
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {(["honore", "reserve", "propose"] as const).map((target) => (
+                          <button
+                            key={target}
+                            type="button"
+                            className={`badge border transition-colors ${state === target ? "bg-ink text-surface" : "bg-surface text-ink-soft hover:text-ink"}`}
+                            disabled={pending}
+                            aria-pressed={state === target}
+                            onClick={() => run(() => setMonthlyPoint({ clientId: client.id, state: target }))}
+                          >
+                            {MONTHLY_POINT_WORDS[target]}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>;
+                })()}
               </>}
               footer={<>
                 <div className="grid grid-cols-[1fr_44px] gap-2 sm:grid-cols-[1fr_1fr_44px]">

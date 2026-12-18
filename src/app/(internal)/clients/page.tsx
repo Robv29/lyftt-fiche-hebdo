@@ -5,6 +5,7 @@ import { ClientAdmin } from "./ClientAdmin";
 import { resolveClientLogoUrl } from "@/lib/media/client-logo";
 import { clientDossierGaps, parseDossierSettings } from "@/lib/domain/client-dossier";
 import { cadenceMonthlyCostCents, parseBaseFee, parseCustomMonthly, parseShootingPlan } from "@/lib/domain/budget";
+import { readMonthlyPoints } from "@/lib/internal/monthly-point-read";
 
 export default async function ClientsPage({
   searchParams,
@@ -24,9 +25,15 @@ export default async function ClientsPage({
   const readOnly = profile.role === "commercial";
   const supabase = await createSupabaseServerClient();
 
-  const [{ data: clients }, { data: managers }] = await Promise.all([
+  /*
+   * Les points mensuels de suivi : réservés par le client sur l'agenda de
+   * Théo, ou notés à la main. Lus ici pour toute la page en une fois — une
+   * requête par carte aurait fait trente-sept allers-retours.
+   */
+  const [{ data: clients }, { data: managers }, monthlyPoints] = await Promise.all([
     supabase.from("clients").select("id, name, logo_url, notes, whatsapp_group_name, is_active, client_kind, validation_deadline_weekday, validation_deadline_time, approval_policy, contract_start_date, contract_end_date, pause_start_date, pause_end_date, client_contacts ( first_name, last_name, phone, email ), client_assignments ( role, profiles ( full_name ) )").order("name"),
     supabase.from("profiles").select("id, full_name").in("role", ["community_manager", "super_admin", "production_manager"]).eq("is_active", true).order("full_name"),
+    readMonthlyPoints(),
   ]);
 
   return <div className="space-y-7">
@@ -68,7 +75,7 @@ export default async function ClientsPage({
             parseBaseFee(settings.baseMonthlyFeeCents),
           )
         : null;
-      return { id:c.id, name:c.name, kind:parseClientKind(c.client_kind), isActive:c.is_active, deadlineWeekday:c.validation_deadline_weekday, deadlineTime:c.validation_deadline_time, approvalPolicy:c.approval_policy, contactName:contact ? `${contact.first_name} ${contact.last_name ?? ""}`.trim() : null, contactEmail:contact?.email ?? null, contactPhone:contact?.phone ?? null, managerName:assignments.find((assignment)=>assignment.role==="community_manager")?.profiles?.full_name ?? "Non assigné", contractStartDate:c.contract_start_date, contractEndDate:c.contract_end_date, pauseStartDate:c.pause_start_date, pauseEndDate:c.pause_end_date, logoUrl:await resolveClientLogoUrl(c.logo_url), cadenceLabel:`${Number(cadence.photo??0)} photo · ${Number(cadence.video??0)} vidéo · ${Number(cadence.story??0)} story · ${Number(cadence.visual??0)} visuel`, monthlyCostCents, dossierGaps };
-    }))} managers={(managers ?? []).map((m) => ({ id:m.id, name:m.full_name }))} readOnly={readOnly} prefillName={(nom ?? "").slice(0, 120)} transmissionId={transmission ?? ""} today={todayInParis()}/>
+      return { id:c.id, name:c.name, kind:parseClientKind(c.client_kind), isActive:c.is_active, deadlineWeekday:c.validation_deadline_weekday, deadlineTime:c.validation_deadline_time, approvalPolicy:c.approval_policy, contactName:contact ? `${contact.first_name} ${contact.last_name ?? ""}`.trim() : null, contactEmail:contact?.email ?? null, contactPhone:contact?.phone ?? null, managerName:assignments.find((assignment)=>assignment.role==="community_manager")?.profiles?.full_name ?? "Non assigné", contractStartDate:c.contract_start_date, contractEndDate:c.contract_end_date, pauseStartDate:c.pause_start_date, pauseEndDate:c.pause_end_date, logoUrl:await resolveClientLogoUrl(c.logo_url), cadenceLabel:`${Number(cadence.photo??0)} photo · ${Number(cadence.video??0)} vidéo · ${Number(cadence.story??0)} story · ${Number(cadence.visual??0)} visuel`, monthlyCostCents, dossierGaps, monthlyPoint: monthlyPoints.get(c.id) ?? { points: [], proposedThisMonth: false } };
+    }))} managers={(managers ?? []).map((m) => ({ id:m.id, name:m.full_name }))} readOnly={readOnly} canSetPoint={profile.role === "super_admin" || profile.role === "production_manager"} prefillName={(nom ?? "").slice(0, 120)} transmissionId={transmission ?? ""} today={todayInParis()}/>
   </div>;
 }
