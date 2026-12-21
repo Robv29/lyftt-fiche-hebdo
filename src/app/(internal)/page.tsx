@@ -31,6 +31,15 @@ import { DashboardPanels, type DashboardPanel } from "./DashboardPanels";
 import { readEditorialEventAlerts } from "@/lib/internal/editorial-events-read";
 import { findTrackingProduct, trackingMonthLabel } from "@/lib/domain/monthly-tracking";
 
+/*
+ * Jamais de version mise en cache.
+ *
+ * L'écran montre des décisions prises à la seconde — un message écarté, une
+ * fiche validée. Une page servie depuis un cache, même quelques secondes,
+ * redonne la liste d'avant et fait croire que le clic n'a rien enregistré.
+ */
+export const dynamic = "force-dynamic";
+
 function todayInParis(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }

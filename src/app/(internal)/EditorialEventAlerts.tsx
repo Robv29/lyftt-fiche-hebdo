@@ -70,7 +70,30 @@ export function EditorialEventAlerts({
 
 function EventBlock({ row, canPropose }: { row: EventAlertRow; canPropose: boolean }) {
   const [open, setOpen] = useState(false);
-  const waiting = row.clients.filter(isWaiting);
+  /*
+   * Les décisions prises à l'instant, avant que le serveur ait répondu.
+   *
+   * Elles vivent ici et non dans chaque ligne : c'est le bloc qui affiche le
+   * compte, et un compte qui attend l'aller-retour serveur donne l'impression
+   * que le clic n'a rien fait. C'est exactement ce qui s'est passé.
+   */
+  const [justDismissed, setJustDismissed] = useState<Set<string>>(new Set());
+
+  const dismissedNow = (client: EventAlertClient) =>
+    client.dismissedOn !== null || justDismissed.has(client.id);
+
+  const mark = (clientId: string, value: boolean) => {
+    setJustDismissed((current) => {
+      const next = new Set(current);
+      if (value) next.add(clientId);
+      else next.delete(clientId);
+      return next;
+    });
+  };
+
+  const waiting = row.clients.filter((client) => isWaiting(client) && !justDismissed.has(client.id));
+  const dismissed = row.clients.filter(dismissedNow);
+  const todo = row.clients.filter((client) => !dismissedNow(client));
 
   return (
     <li className="px-5 py-4">
@@ -91,7 +114,7 @@ function EventBlock({ row, canPropose }: { row: EventAlertRow; canPropose: boole
         <span className={`badge ${waiting.length > 0 ? "bg-state-progress/10 text-state-progress-ink" : "bg-[#e8f8f1] text-state-approved-ink"}`}>
           {waiting.length > 0
             ? `${waiting.length} client${waiting.length > 1 ? "s" : ""} sur ${row.clients.length}`
-            : `${row.clients.length} proposé${row.clients.length > 1 ? "s" : ""}`}
+            : "Tout est décidé"}
         </span>
       </div>
       <button
@@ -100,24 +123,95 @@ function EventBlock({ row, canPropose }: { row: EventAlertRow; canPropose: boole
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
       >
-        {open ? "Masquer les clients" : `Voir les ${row.clients.length} clients concernés`}
+        {open ? "Masquer les clients" : `Voir les ${todo.length} clients concernés`}
       </button>
       {open && (
-        <ul className="mt-2.5 space-y-2.5">
-          {row.clients.map((client) => (
-            <EventClientRow key={client.id} row={row} client={client} canPropose={canPropose}/>
-          ))}
-        </ul>
+        <>
+          <ul className="mt-2.5 space-y-2.5">
+            {todo.map((client) => (
+              <EventClientRow
+                key={client.id}
+                row={row}
+                client={client}
+                canPropose={canPropose}
+                dismissed={false}
+                onDismissChange={(value) => mark(client.id, value)}
+              />
+            ))}
+          </ul>
+          {dismissed.length > 0 && (
+            <DismissedGroup row={row} clients={dismissed} canPropose={canPropose} onRestore={(id) => mark(id, false)}/>
+          )}
+        </>
       )}
     </li>
   );
 }
 
-function EventClientRow({ row, client, canPropose }: { row: EventAlertRow; client: EventAlertClient; canPropose: boolean }) {
+/**
+ * Les clients écartés, repliés hors de la liste à faire.
+ *
+ * Écarter doit se voir : la ligne quitte la liste. La garder au milieu des
+ * autres avec un badge gris, c'était laisser croire que le clic n'avait rien
+ * fait — et c'est ce qui a été rapporté.
+ */
+function DismissedGroup({
+  row,
+  clients,
+  canPropose,
+  onRestore,
+}: {
+  row: EventAlertRow;
+  clients: EventAlertClient[];
+  canPropose: boolean;
+  onRestore: (clientId: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-2.5 rounded-xl bg-surface-muted/60 px-3 py-2">
+      <button
+        type="button"
+        className="text-[11px] font-semibold text-ink-faint hover:underline"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+      >
+        {clients.length} écarté{clients.length > 1 ? "s" : ""} {open ? "— masquer" : "— voir"}
+      </button>
+      {open && (
+        <ul className="mt-2 space-y-2">
+          {clients.map((client) => (
+            <EventClientRow
+              key={client.id}
+              row={row}
+              client={client}
+              canPropose={canPropose}
+              dismissed
+              onDismissChange={(value) => { if (!value) onRestore(client.id); }}
+            />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function EventClientRow({
+  row,
+  client,
+  canPropose,
+  dismissed,
+  onDismissChange,
+}: {
+  row: EventAlertRow;
+  client: EventAlertClient;
+  canPropose: boolean;
+  /** L'état vient du bloc : c'est lui qui tient le compte et qui range les lignes. */
+  dismissed: boolean;
+  onDismissChange: (dismissed: boolean) => void;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [copied, setCopied] = useState(false);
-  const [dismissed, setDismissed] = useState(client.dismissedOn !== null);
   const [fallback, setFallback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -144,18 +238,18 @@ function EventClientRow({ row, client, canPropose }: { row: EventAlertRow; clien
   /*
    * Écarter : la décision la plus fréquente en lisant la liste.
    *
-   * L'affichage bascule tout de suite, avant la réponse du serveur. Un clic qui
-   * ne change rien pendant une seconde se refait, et on se retrouve avec deux
-   * décisions pour une.
+   * La ligne quitte la liste tout de suite, avant la réponse du serveur. Un
+   * clic qui ne change rien pendant une seconde se refait — ou se croit perdu.
    */
   const dismiss = () => {
     setError(null);
-    setDismissed(true);
+    onDismissChange(true);
     startTransition(async () => {
       const result = await dismissEventProposal(target);
       if (!result.ok) {
-        setDismissed(false);
+        onDismissChange(false);
         setError(result.message ?? null);
+        return;
       }
       router.refresh();
     });
@@ -163,19 +257,20 @@ function EventClientRow({ row, client, canPropose }: { row: EventAlertRow; clien
 
   const restore = () => {
     setError(null);
-    setDismissed(false);
+    onDismissChange(false);
     startTransition(async () => {
       const result = await restoreEventProposal(target);
       if (!result.ok) {
-        setDismissed(true);
+        onDismissChange(true);
         setError(result.message ?? null);
+        return;
       }
       router.refresh();
     });
   };
 
   return (
-    <li className={`rounded-xl border bg-canvas px-3 py-2.5 ${dismissed ? "opacity-60" : ""}`}>
+    <li className={`rounded-xl border bg-canvas px-3 py-2.5 ${dismissed ? "opacity-70" : ""}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <Link href={`/clients/${client.id}`} className="text-sm font-semibold underline-offset-2 hover:underline">
@@ -183,19 +278,17 @@ function EventClientRow({ row, client, canPropose }: { row: EventAlertRow; clien
           </Link>
           {client.typeLabel && <span className="ml-2 text-xs text-ink-faint">{client.typeLabel}</span>}
         </div>
-        {!canPropose ? (
-          client.copiedOn !== null ? (
+        {dismissed ? (
+          <span className="badge bg-surface-muted text-ink-faint">
+            {client.dismissedOn ? `Écarté le ${DAY.format(new Date(client.dismissedOn))}` : "Écarté"}
+          </span>
+        ) : !canPropose ? (
+          client.copiedOn !== null && (
             <span className="badge bg-[#e8f8f1] text-state-approved-ink">
               <Icon name="check" className="h-3.5 w-3.5"/>
               Proposé le {DAY.format(new Date(client.copiedOn))}
             </span>
-          ) : dismissed ? (
-            <span className="badge bg-surface-muted text-ink-faint">Écarté</span>
-          ) : null
-        ) : dismissed ? (
-          <span className="badge bg-surface-muted text-ink-faint">
-            {client.dismissedOn ? `Écarté le ${DAY.format(new Date(client.dismissedOn))}` : "Écarté"}
-          </span>
+          )
         ) : done ? (
           <span className="badge bg-[#e8f8f1] text-state-approved-ink">
             <Icon name="check" className="h-3.5 w-3.5"/>
@@ -208,7 +301,7 @@ function EventClientRow({ row, client, canPropose }: { row: EventAlertRow; clien
             </button>
             <button
               type="button"
-              className="text-[11px] font-semibold text-ink-faint hover:text-ink hover:underline"
+              className="rounded-full border border-line px-2.5 py-1 text-[11px] font-semibold text-ink-faint hover:bg-surface-muted hover:text-ink"
               disabled={pending}
               onClick={dismiss}
               title="Ce client ne recevra pas de message pour cet événement."
