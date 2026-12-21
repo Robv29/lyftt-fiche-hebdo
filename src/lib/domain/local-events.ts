@@ -29,8 +29,15 @@ import { LYFTT_CLIENT_TYPES, type LyfttClientType } from "./hashtags";
 export interface LocalEvent {
   id: string;
   label: string;
-  /** La ville telle qu'on l'écrit : « Montauban ». */
-  city: string;
+  /**
+   * La ville telle qu'on l'écrit : « Montauban ». `null` = partout.
+   *
+   * Le Tournoi des Six Nations se joue au Stade de France et concerne autant le
+   * bar de Montauban que celui de Castres ; ses dates ne se calculent pas plus
+   * qu'une brocante. Sans ville, l'événement vaut pour tout le portefeuille,
+   * filtré par la seule typologie.
+   */
+  city: string | null;
   /** Jour exact, pas une règle : une édition ne se répète pas d'elle-même. */
   date: string;
   angle: string;
@@ -130,8 +137,9 @@ export function upcomingLocalEvents(
  * Un dossier sans ville renseignée n'est jamais concerné — on ne devine pas.
  */
 export function localEventConcerns(event: LocalEvent, clientCities: readonly string[]): boolean {
-  const key = cityKey(event.city);
-  return clientCities.includes(key);
+  // Sans ville, l'événement vaut partout : seule la typologie trie.
+  if (event.city === null) return true;
+  return clientCities.includes(cityKey(event.city));
 }
 
 /**
@@ -153,13 +161,19 @@ export function citiesWithoutLocalEvents(input: {
   const today = input.today ?? todayInParis();
   const horizon = input.horizonDays ?? 60;
 
+  /*
+   * Un événement sans ville ne couvre aucune ville en particulier : il ne doit
+   * pas faire croire que Montauban a de quoi parler sous prétexte qu'il y a un
+   * match à la télévision.
+   */
   const covered = new Set(
     events
       .filter((event) => {
+        if (event.city === null) return false;
         const days = daysBetween(today, event.date);
         return days >= 0 && days <= horizon;
       })
-      .map((event) => cityKey(event.city)),
+      .map((event) => cityKey(event.city as string)),
   );
 
   return [...cities.entries()]

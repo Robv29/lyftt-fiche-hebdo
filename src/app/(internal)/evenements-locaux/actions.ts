@@ -19,7 +19,8 @@ const WRITERS = ["super_admin", "production_manager"];
 
 const schema = z.object({
   label: z.string().trim().min(3, "Nom trop court.").max(90, "Nom trop long."),
-  city: z.string().trim().min(2, "Ville manquante.").max(60, "Ville trop longue."),
+  /* Vide = partout : un match du Tournoi concerne tous les bars, pas une ville. */
+  city: z.string().trim().max(60, "Ville trop longue.").default(""),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide."),
   /*
    * « c'est l'occasion de … » : le message colle l'angle derrière cette
@@ -41,13 +42,14 @@ export async function addLocalEvent(input: unknown): Promise<{ ok: boolean; mess
     return { ok: false, message: parsed.error.issues[0]?.message ?? "Demande invalide." };
   }
 
-  const key = cityKey(parsed.data.city);
-  if (key.length < 2) return { ok: false, message: "Ville invalide." };
+  const everywhere = parsed.data.city.trim() === "";
+  const key = everywhere ? null : cityKey(parsed.data.city);
+  if (key !== null && key.length < 2) return { ok: false, message: "Ville invalide." };
 
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.from("editorial_local_events").insert({
     label: parsed.data.label,
-    city: parsed.data.city,
+    city: everywhere ? null : parsed.data.city,
     city_key: key,
     event_date: parsed.data.date,
     angle: parsed.data.angle,

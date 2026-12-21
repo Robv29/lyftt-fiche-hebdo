@@ -44,7 +44,7 @@ export default async function LocalEventsPage() {
   const upcoming: LocalEvent[] = (events ?? []).map((row) => ({
     id: row.id as string,
     label: row.label as string,
-    city: row.city as string,
+    city: (row.city as string | null) ?? null,
     date: String(row.event_date).slice(0, 10),
     angle: row.angle as string,
     types: parseLocalEventTypes(row.types),

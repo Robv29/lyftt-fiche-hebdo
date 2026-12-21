@@ -216,3 +216,33 @@ describe("l’habillage d’un événement local en événement du calendrier", 
     expect(dressed.approximate).toBe(true);
   });
 });
+
+describe("un événement daté sans ville", () => {
+  const partout = (): LocalEvent => ({
+    id: "44444444-4444-4444-4444-444444444444",
+    label: "France – Galles",
+    city: null,
+    date: "2027-02-06",
+    angle: "proposer la retransmission et remplir la salle au coup d’envoi",
+    types: ["bar", "restaurant"],
+    approximate: false,
+  });
+
+  it("concerne tous les dossiers, où qu’ils soient", () => {
+    expect(localEventConcerns(partout(), ["montauban"])).toBe(true);
+    expect(localEventConcerns(partout(), ["nice"])).toBe(true);
+    // Même un dossier dont la ville n'est pas renseignée : seule la typologie trie.
+    expect(localEventConcerns(partout(), [])).toBe(true);
+  });
+
+  it("ne fait pas passer une ville pour couverte", () => {
+    // Un match à la télévision ne donne rien à raconter sur Montauban.
+    const missing = citiesWithoutLocalEvents({
+      cities: new Map([["montauban", { label: "Montauban", clientCount: 13 }]]),
+      events: [partout()],
+      today: "2026-12-21",
+      horizonDays: 60,
+    });
+    expect(missing.map((city) => city.key)).toEqual(["montauban"]);
+  });
+});

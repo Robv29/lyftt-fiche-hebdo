@@ -143,7 +143,8 @@ function AddForm({ cities, today, maxDate }: { cities: CityCount[]; today: strin
     });
   };
 
-  const ready = label.trim().length >= 3 && city.trim().length >= 2 && date !== "" && angle.trim().length >= 3;
+  // La ville est facultative : vide, l'événement vaut pour tout le portefeuille.
+  const ready = label.trim().length >= 3 && date !== "" && angle.trim().length >= 3;
 
   return (
     <section className="section-card">
@@ -176,7 +177,8 @@ function AddForm({ cities, today, maxDate }: { cities: CityCount[]; today: strin
             {cities.map((entry) => <option key={entry.key} value={entry.label}/>)}
           </datalist>
           <span className="mt-1 block font-normal text-[11px] text-ink-faint">
-            Une ville hors de cette liste ne concernera aucun client.
+            Laissez vide pour que l’événement vaille partout — un match du Tournoi, par exemple.
+            Une ville hors de la liste ne concernerait, elle, aucun client.
           </span>
         </label>
 
@@ -274,7 +276,7 @@ function EventRow({ event, canWrite }: { event: LocalEvent; canWrite: boolean })
         <div className="min-w-0">
           <strong className="block text-sm">{event.label}</strong>
           <p className="mt-0.5 text-xs text-ink-faint">
-            <Icon name="map" className="mr-1 inline h-3 w-3 align-[-2px]"/>{event.city}
+            <Icon name="map" className="mr-1 inline h-3 w-3 align-[-2px]"/>{event.city ?? "Partout"}
             {" · "}
             {event.approximate ? "autour du " : ""}
             {DAY.format(new Date(`${event.date}T00:00:00Z`))}
