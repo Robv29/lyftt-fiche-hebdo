@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
-import { markEventProposed } from "./event-actions";
+import { dismissEventProposal, markEventProposed, restoreEventProposal } from "./event-actions";
 import type { EventAlertClient, EventAlertRow } from "@/lib/internal/editorial-events-read";
 
 /**
@@ -42,7 +42,7 @@ export function EditorialEventAlerts({
   if (rows.length === 0) return null;
 
   const waiting = rows.reduce(
-    (total, row) => total + row.clients.filter((client) => client.copiedOn === null).length,
+    (total, row) => total + row.clients.filter(isWaiting).length,
     0,
   );
 
@@ -70,13 +70,20 @@ export function EditorialEventAlerts({
 
 function EventBlock({ row, canPropose }: { row: EventAlertRow; canPropose: boolean }) {
   const [open, setOpen] = useState(false);
-  const waiting = row.clients.filter((client) => client.copiedOn === null);
+  const waiting = row.clients.filter(isWaiting);
 
   return (
     <li className="px-5 py-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <strong className="block text-sm">{row.label}</strong>
+          <strong className="block text-sm">
+            {row.label}
+            {row.cityLabel && (
+              <span className="ml-2 rounded-full bg-[#eef2ff] px-2 py-0.5 text-[10px] font-semibold text-[#3730a3] align-middle">
+                <Icon name="map" className="mr-1 inline h-3 w-3 align-[-2px]"/>{row.cityLabel}
+              </span>
+            )}
+          </strong>
           <p className="mt-0.5 text-xs text-ink-faint">
             {row.dateLabel} · dans {row.daysUntil} jour{row.daysUntil > 1 ? "s" : ""} · réponse souhaitée avant le {row.decideByLabel}
           </p>
@@ -110,10 +117,12 @@ function EventClientRow({ row, client, canPropose }: { row: EventAlertRow; clien
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [copied, setCopied] = useState(false);
+  const [dismissed, setDismissed] = useState(client.dismissedOn !== null);
   const [fallback, setFallback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const done = client.copiedOn !== null || copied;
+  const target = { clientId: client.id, eventId: row.eventId, eventDate: row.eventDate };
 
   const copy = () => {
     setError(null);
@@ -122,11 +131,7 @@ function EventClientRow({ row, client, canPropose }: { row: EventAlertRow; clien
         setCopied(true);
         setFallback(null);
         startTransition(async () => {
-          const result = await markEventProposed({
-            clientId: client.id,
-            eventId: row.eventId,
-            eventDate: row.eventDate,
-          });
+          const result = await markEventProposed(target);
           if (!result.ok) setError(result.message ?? null);
           router.refresh();
         });
@@ -136,8 +141,41 @@ function EventClientRow({ row, client, canPropose }: { row: EventAlertRow; clien
     );
   };
 
+  /*
+   * Écarter : la décision la plus fréquente en lisant la liste.
+   *
+   * L'affichage bascule tout de suite, avant la réponse du serveur. Un clic qui
+   * ne change rien pendant une seconde se refait, et on se retrouve avec deux
+   * décisions pour une.
+   */
+  const dismiss = () => {
+    setError(null);
+    setDismissed(true);
+    startTransition(async () => {
+      const result = await dismissEventProposal(target);
+      if (!result.ok) {
+        setDismissed(false);
+        setError(result.message ?? null);
+      }
+      router.refresh();
+    });
+  };
+
+  const restore = () => {
+    setError(null);
+    setDismissed(false);
+    startTransition(async () => {
+      const result = await restoreEventProposal(target);
+      if (!result.ok) {
+        setDismissed(true);
+        setError(result.message ?? null);
+      }
+      router.refresh();
+    });
+  };
+
   return (
-    <li className="rounded-xl border bg-canvas px-3 py-2.5">
+    <li className={`rounded-xl border bg-canvas px-3 py-2.5 ${dismissed ? "opacity-60" : ""}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <Link href={`/clients/${client.id}`} className="text-sm font-semibold underline-offset-2 hover:underline">
@@ -146,24 +184,46 @@ function EventClientRow({ row, client, canPropose }: { row: EventAlertRow; clien
           {client.typeLabel && <span className="ml-2 text-xs text-ink-faint">{client.typeLabel}</span>}
         </div>
         {!canPropose ? (
-          client.copiedOn !== null && (
+          client.copiedOn !== null ? (
             <span className="badge bg-[#e8f8f1] text-state-approved-ink">
               <Icon name="check" className="h-3.5 w-3.5"/>
               Proposé le {DAY.format(new Date(client.copiedOn))}
             </span>
-          )
+          ) : dismissed ? (
+            <span className="badge bg-surface-muted text-ink-faint">Écarté</span>
+          ) : null
+        ) : dismissed ? (
+          <span className="badge bg-surface-muted text-ink-faint">
+            {client.dismissedOn ? `Écarté le ${DAY.format(new Date(client.dismissedOn))}` : "Écarté"}
+          </span>
         ) : done ? (
           <span className="badge bg-[#e8f8f1] text-state-approved-ink">
             <Icon name="check" className="h-3.5 w-3.5"/>
             {client.copiedOn ? `Proposé le ${DAY.format(new Date(client.copiedOn))}` : "Copié"}
           </span>
         ) : (
-          <button type="button" className="btn-secondary text-xs" disabled={pending} onClick={copy}>
-            <Icon name="copy" className="h-3.5 w-3.5"/>Copier le message
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn-secondary text-xs" disabled={pending} onClick={copy}>
+              <Icon name="copy" className="h-3.5 w-3.5"/>Copier le message
+            </button>
+            <button
+              type="button"
+              className="text-[11px] font-semibold text-ink-faint hover:text-ink hover:underline"
+              disabled={pending}
+              onClick={dismiss}
+              title="Ce client ne recevra pas de message pour cet événement."
+            >
+              Ne pas envoyer
+            </button>
+          </div>
         )}
       </div>
-      {done && canPropose && (
+      {dismissed && canPropose && (
+        <button type="button" className="mt-1.5 text-[11px] text-ink-faint hover:underline" disabled={pending} onClick={restore}>
+          Remettre dans la liste
+        </button>
+      )}
+      {done && !dismissed && canPropose && (
         <button type="button" className="mt-1.5 text-[11px] text-ink-faint hover:underline" disabled={pending} onClick={copy}>
           Copier à nouveau
         </button>
@@ -177,4 +237,15 @@ function EventClientRow({ row, client, canPropose }: { row: EventAlertRow; clien
       )}
     </li>
   );
+}
+
+/**
+ * Un client qui attend encore une décision.
+ *
+ * Ni copié, ni écarté. C'est le seul compte qui vaut : une liste qui annonce
+ * « 14 à proposer » alors que douze ont déjà reçu une réponse est une liste
+ * qu'on cesse d'ouvrir.
+ */
+function isWaiting(client: EventAlertClient): boolean {
+  return client.copiedOn === null && client.dismissedOn === null;
 }

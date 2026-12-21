@@ -381,7 +381,8 @@ export default async function DashboardPage() {
    * par mentir.
    */
   const eventsWaiting = eventAlerts.reduce(
-    (total, row) => total + row.clients.filter((client) => client.copiedOn === null).length,
+    (total, row) =>
+      total + row.clients.filter((client) => client.copiedOn === null && client.dismissedOn === null).length,
     0,
   );
   const lateReports = trackingReportRows.filter((row) => row.overdue).length;

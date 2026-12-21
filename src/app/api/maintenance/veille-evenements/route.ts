@@ -2,7 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { cronAuthorizationError } from "@/lib/internal/cron-auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { todayInParis } from "@/lib/domain/client-lifecycle";
-import { readEditorialEventAlerts } from "@/lib/internal/editorial-events-read";
+import { addDays } from "@/lib/domain/editorial-events";
+import { readEditorialEventAlerts, readLocalEvents } from "@/lib/internal/editorial-events-read";
+import { readPortfolioCities } from "@/lib/internal/portfolio-cities";
+import { citiesWithoutLocalEvents } from "@/lib/domain/local-events";
 import { leadRecipients } from "@/lib/notifications/leads";
 import {
   buildEditorialWatchHtml,
@@ -52,15 +55,39 @@ async function handle(request: NextRequest) {
    */
   const rows = await readEditorialEventAlerts(today, admin);
 
+  /*
+   * Les villes où rien n'est prévu localement, sur deux mois.
+   *
+   * C'est la moitié de la veille qu'aucune alerte ne peut produire : une alerte
+   * ne se déclenche que sur ce qui est écrit, et le marché de Noël de Montauban
+   * n'est écrit nulle part tant que personne ne l'a cherché. On regarde deux
+   * mois et non un : il faut avoir trouvé l'événement *avant* d'entrer dans la
+   * fenêtre d'alerte, sinon le rappel arrive le jour où il est déjà trop tard.
+   */
+  const [cities, localEvents] = await Promise.all([
+    readPortfolioCities(admin, today),
+    readLocalEvents(admin, today, addDays(today, 60)),
+  ]);
+  const missingCities = citiesWithoutLocalEvents({
+    cities,
+    events: localEvents,
+    today,
+    horizonDays: 60,
+  }).map((city) => ({ label: city.label, clientCount: city.clientCount }));
+
   const input: EditorialWatchInput = {
     events: rows.map((row) => ({
-      label: row.label,
+      label: row.cityLabel ? `${row.label} · ${row.cityLabel}` : row.label,
       dateLabel: row.dateLabel,
       daysUntil: row.daysUntil,
-      waiting: row.clients.filter((client) => client.copiedOn === null).map((client) => client.name),
-      done: row.clients.filter((client) => client.copiedOn !== null).length,
+      waiting: row.clients
+        .filter((client) => client.copiedOn === null && client.dismissedOn === null)
+        .map((client) => client.name),
+      done: row.clients.filter((client) => client.copiedOn !== null || client.dismissedOn !== null).length,
     })),
     homeUrl: env.appUrl,
+    missingCities,
+    localEventsUrl: `${env.appUrl}/evenements-locaux`,
   };
 
   if (preview) {
@@ -68,6 +95,7 @@ async function handle(request: NextRequest) {
       jour: today,
       evenements: input.events,
       a_proposer: watchWaitingCount(input),
+      villes_sans_evenement: missingCities,
       objet: rows.length > 0 ? buildEditorialWatchSubject(input) : null,
     });
   }
@@ -76,8 +104,14 @@ async function handle(request: NextRequest) {
    * Aucun événement dans le mois : on n'envoie rien. Un e-mail qui dit
    * « rien à signaler » deux fois par mois finit en règle de tri automatique,
    * et emporte avec lui ceux qui disaient quelque chose.
+   *
+   * Une exception, le 1er : s'il reste des villes sans rien de prévu, le rappel
+   * part quand même. C'est le seul moment où l'absence est l'information — et
+   * une fois par mois, pas deux : c'est la cadence de la recherche, pas celle
+   * de la tâche.
    */
-  if (rows.length === 0) {
+  const firstOfMonth = today.slice(8, 10) === "01";
+  if (rows.length === 0 && !(firstOfMonth && missingCities.length > 0)) {
     return NextResponse.json({ skipped: `Aucun événement dans les trente jours au ${today}.` });
   }
 

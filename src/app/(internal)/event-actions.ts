@@ -6,20 +6,36 @@ import { createSupabaseServerClient, getCurrentProfile } from "@/lib/supabase/se
 import { EDITORIAL_EVENTS } from "@/lib/domain/editorial-events";
 
 /**
- * Garder la trace d'un message d'événement copié pour un client.
+ * Ce qu'on a décidé, pour chaque client, sur chaque événement.
  *
- * Posée au moment de la copie, pas de l'envoi : personne ne peut savoir si le
- * message est vraiment parti. Elle répond à une seule question, celle qui se
- * pose avec onze restaurants au portefeuille — à qui ai-je déjà écrit ?
+ * Deux décisions, pas une : le message a été copié, ou il a été écarté. La
+ * seconde manquait, et c'est pourtant la plus fréquente — ce client ferme en
+ * août, celui-là déteste Halloween, cet autre a déjà reçu trois messages cette
+ * semaine. Sans elle, la ligne revenait « à proposer » chaque semaine et
+ * redemandait une décision déjà prise.
+ *
+ * Aucune des deux n'envoie quoi que ce soit : le message part de la main de
+ * quelqu'un, qui l'aura relu.
  */
+
+/**
+ * Un identifiant d'événement : national connu, ou local préfixé.
+ *
+ * Les locaux sont saisis à la main et portent l'identifiant de leur ligne —
+ * `local:<uuid>`. Le préfixe les garde distincts quoi qu'on ait tapé comme
+ * nom : une brocante appelée « saint-valentin » ne doit pas écraser la trace
+ * de la vraie Saint-Valentin.
+ */
+const eventId = z.string().refine(
+  (value) =>
+    EDITORIAL_EVENTS.some((event) => event.id === value) ||
+    /^local:[0-9a-f-]{36}$/i.test(value),
+  "Événement inconnu.",
+);
 
 const schema = z.object({
   clientId: z.string().uuid(),
-  /* L'identifiant doit exister dans le calendrier : pas de trace orpheline. */
-  eventId: z.string().refine(
-    (value) => EDITORIAL_EVENTS.some((event) => event.id === value),
-    "Événement inconnu.",
-  ),
+  eventId,
   eventDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 });
 
@@ -41,11 +57,78 @@ export async function markEventProposed(input: unknown): Promise<{ ok: boolean; 
       client_id: parsed.data.clientId,
       event_id: parsed.data.eventId,
       event_date: parsed.data.eventDate,
+      copied_at: new Date().toISOString(),
       copied_by: profile.id,
     },
     { onConflict: "client_id,event_id,event_date", ignoreDuplicates: true },
   );
   if (error) return { ok: false, message: "Trace non enregistrée." };
+
+  revalidatePath("/");
+  return { ok: true };
+}
+
+/**
+ * Écarter la proposition pour ce client, sur cette édition.
+ *
+ * La décision vaut pour cette édition seulement, jamais pour les suivantes :
+ * un client qui ne veut pas de Halloween cette année peut vouloir de Noël, et
+ * une règle qui s'étendrait toute seule finirait par faire taire un dossier
+ * sans que personne ne l'ait décidé.
+ *
+ * Réversible : c'est un clic, et un clic se fait de travers.
+ */
+export async function dismissEventProposal(input: unknown): Promise<{ ok: boolean; message?: string }> {
+  const profile = await getCurrentProfile();
+  if (!profile) return { ok: false, message: "Session expirée." };
+
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Demande invalide." };
+
+  const supabase = await createSupabaseServerClient();
+  /*
+   * `ignoreDuplicates` : si une trace existe déjà — le message a été copié —
+   * elle n'est pas écrasée. On n'efface pas une copie réelle par un clic.
+   */
+  const { error } = await supabase.from("client_event_proposals").upsert(
+    {
+      client_id: parsed.data.clientId,
+      event_id: parsed.data.eventId,
+      event_date: parsed.data.eventDate,
+      copied_at: null,
+      dismissed_at: new Date().toISOString(),
+      dismissed_by: profile.id,
+    },
+    { onConflict: "client_id,event_id,event_date", ignoreDuplicates: true },
+  );
+  if (error) return { ok: false, message: "Décision non enregistrée." };
+
+  revalidatePath("/");
+  return { ok: true };
+}
+
+/**
+ * Remettre la proposition dans la liste.
+ *
+ * On ne supprime que les lignes écartées : une trace de copie reste une trace
+ * de copie, même si quelqu'un se trompe de bouton.
+ */
+export async function restoreEventProposal(input: unknown): Promise<{ ok: boolean; message?: string }> {
+  const profile = await getCurrentProfile();
+  if (!profile) return { ok: false, message: "Session expirée." };
+
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Demande invalide." };
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase
+    .from("client_event_proposals")
+    .delete()
+    .eq("client_id", parsed.data.clientId)
+    .eq("event_id", parsed.data.eventId)
+    .eq("event_date", parsed.data.eventDate)
+    .is("copied_at", null);
+  if (error) return { ok: false, message: "Décision non annulée." };
 
   revalidatePath("/");
   return { ok: true };

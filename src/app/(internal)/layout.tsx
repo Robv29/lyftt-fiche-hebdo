@@ -453,6 +453,16 @@ export default async function InternalLayout({
         { href: "/indicateurs", label: "Indicateurs", icon: "chart", badge: null },
         { href: "/historique", label: "Historique", icon: "clock", badge: null },
         { href: "/implantations", label: "Nos implantations", icon: "map", badge: null },
+        /*
+         * La liste des événements locaux se tient à la main, une fois par mois.
+         * Toute l'équipe éditoriale la lit — savoir ce qui arrive dans la ville
+         * d'un client sert à qui prépare les publications. Seuls le gérant et
+         * le chef de projet y écrivent : la politique de la table le dit, et le
+         * formulaire disparaît pour les autres plutôt que d'échouer au clic.
+         */
+        ...(managesProduction
+          ? [{ href: "/evenements-locaux", label: "Événements locaux", icon: "calendar", badge: null }]
+          : []),
         ...(profile.role === "super_admin"
           ? [
               { href: "/budget", label: "Budget", icon: "euro", badge: null },

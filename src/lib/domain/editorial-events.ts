@@ -285,7 +285,13 @@ export function easterSunday(year: number): string {
   return iso(year, month, day);
 }
 
-function addDays(date: string, days: number): string {
+/**
+ * Exporté pour les événements locaux, qui comptent la même date limite.
+ *
+ * Deux façons de reculer de quatorze jours finiraient par ne plus tomber le
+ * même jour — c'est la seule raison pour laquelle cette fonction sort d'ici.
+ */
+export function addDays(date: string, days: number): string {
   let result = date;
   for (let step = 0; step < Math.abs(days); step += 1) {
     result = days > 0 ? nextDay(result) : previousDay(result);

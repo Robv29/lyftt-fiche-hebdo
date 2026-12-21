@@ -55,3 +55,42 @@ describe("la veille du calendrier éditorial", () => {
     expect(buildEditorialWatchHtml(input)).not.toMatch(/€|euro|budget|tarif/i);
   });
 });
+
+describe("les villes où rien n’est prévu, dans la veille", () => {
+  const base = {
+    events: [],
+    homeUrl: "https://lyftt-fiche-hebdo.vercel.app",
+    localEventsUrl: "https://lyftt-fiche-hebdo.vercel.app/evenements-locaux",
+  };
+
+  it("dit l’absence plutôt que d’annoncer « 0 événement »", () => {
+    const input = {
+      ...base,
+      missingCities: [{ label: "Montauban", clientCount: 14 }, { label: "Albi", clientCount: 1 }],
+    };
+    expect(buildEditorialWatchSubject(input)).toBe(
+      "Calendrier éditorial — rien dans le mois, 2 villes à explorer",
+    );
+    expect(buildEditorialWatchText(input)).toContain("Montauban (14 dossiers)");
+    expect(buildEditorialWatchText(input)).toContain("Albi (1 dossier)");
+    expect(buildEditorialWatchHtml(input)).toContain("Rien de prévu localement dans ces villes");
+  });
+
+  it("donne le lien de la page où la liste se tient", () => {
+    const input = { ...base, missingCities: [{ label: "Castres", clientCount: 2 }] };
+    expect(buildEditorialWatchText(input)).toContain("/evenements-locaux");
+    expect(buildEditorialWatchHtml(input)).toContain("/evenements-locaux");
+  });
+
+  it("ne parle pas des villes quand il n’en manque aucune", () => {
+    const input = {
+      events: [
+        { label: "Saint-Valentin", dateLabel: "le samedi 14 février", daysUntil: 25, waiting: [], done: 3 },
+      ],
+      homeUrl: "https://lyftt-fiche-hebdo.vercel.app",
+      missingCities: [],
+    };
+    expect(buildEditorialWatchText(input)).not.toContain("Rien de prévu localement");
+    expect(buildEditorialWatchHtml(input)).not.toContain("Rien de prévu localement");
+  });
+});
