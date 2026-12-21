@@ -166,6 +166,114 @@ export function monthlyPointSilent(
 }
 
 /**
+ * Depuis combien de mois d'affilée on propose ce point sans jamais le tenir.
+ *
+ * Ce n'est pas la même question que `monthsWithoutPoint`, et la différence est
+ * tout l'intérêt. Celle-là compte le silence depuis le dernier point tenu, mois
+ * creux compris — y compris ceux où l'agence n'a rien proposé. Celle-ci ne
+ * compte que les mois où **on a demandé et où rien n'est venu**. Un client à qui
+ * on n'a rien envoyé n'a rien manqué : le reproche serait pour nous.
+ *
+ * On s'arrête au mois dernier. Le mois en cours n'est pas fini : une invitation
+ * partie le 2 ne devient pas un rendez-vous manqué le 5, et compter le mois en
+ * cours ferait apparaître l'alerte le lendemain de l'envoi, chaque mois, pour
+ * tout le monde.
+ *
+ * Un point réservé puis annulé compte comme manqué. Il faut le reproposer, et
+ * c'est bien le rendez-vous qui n'a pas eu lieu.
+ *
+ * @param points Les points enregistrés, tous mois confondus.
+ * @param proposedPeriods Les mois où une invitation est effectivement partie.
+ */
+export function monthlyPointMisses(
+  points: readonly MonthlyPoint[],
+  proposedPeriods: readonly string[],
+  today: string = todayInParis(),
+): number {
+  const proposed = new Set(proposedPeriods.filter((period) => period >= MONTHLY_POINT_TRACKED_SINCE));
+  const held = new Set(
+    points
+      .filter((point) => point.state === "reserve" || point.state === "honore")
+      .map((point) => point.period),
+  );
+
+  let misses = 0;
+  let period = previousPeriod(monthlyPointPeriod(today));
+  while (proposed.has(period) && !held.has(period)) {
+    misses += 1;
+    period = previousPeriod(period);
+  }
+  return misses;
+}
+
+/** Le premier du mois précédent. */
+function previousPeriod(period: string): string {
+  const [year, month] = period.split("-").map(Number);
+  const shifted = month! === 1 ? { year: year! - 1, month: 12 } : { year: year!, month: month! - 1 };
+  return `${shifted.year}-${String(shifted.month).padStart(2, "0")}-01`;
+}
+
+/**
+ * Le premier mois dont l'absence de réservation veut dire quelque chose.
+ *
+ * Avant, l'invitation mensuelle portait un lien **Calendly**, et rien ne
+ * revenait : le clic partait chez le prestataire et l'app n'en savait rien.
+ * Soixante-huit invitations sont parties entre le 5 octobre et le 5 décembre
+ * 2026 sans qu'une seule réservation soit enregistrée — non pas parce que
+ * personne n'a réservé, mais parce que personne ne pouvait le savoir.
+ *
+ * Le lien est passé sur Cal.com le 18 décembre 2026, en même temps que le
+ * webhook qui ramène les réservations (`/api/rendez-vous/cal`). La première
+ * invitation dont le silence se constate vraiment est donc celle de janvier
+ * 2027.
+ *
+ * Sans ce plancher, l'alerte accuserait tout le portefeuille dès son premier
+ * jour, pour une faute qui n'est pas celle des clients. Une alerte qui se
+ * trompe sur vingt-deux dossiers n'est pas une alerte prudente : c'est une
+ * alerte qu'on apprend à fermer, et qui ne servira plus le jour où elle aura
+ * raison.
+ *
+ * Ce plancher se retire le jour où l'historique Calendly sera repris — pas
+ * avant.
+ */
+export const MONTHLY_POINT_TRACKED_SINCE = "2027-01-01";
+
+/**
+ * À partir de combien de points manqués on alerte.
+ *
+ * Deux, parce que Robin l'a demandé ainsi, et la demande se tient : un mois
+ * sauté arrive à tout le monde — un déplacement, une semaine chargée —, mais
+ * deux invitations de suite sans réponse ne sont plus un contretemps, c'est une
+ * habitude qui s'installe. C'est aussi le dernier moment où un coup de fil
+ * suffit encore.
+ *
+ * À ne pas confondre avec `MONTHLY_POINT_SILENCE_MONTHS`, qui vaut trois : ce
+ * seuil-là marque un dossier qu'on ne connaît plus, et il se compte autrement.
+ * Les deux coexistent parce qu'ils ne disent pas la même chose — celui-ci
+ * appelle une relance, l'autre un constat.
+ */
+export const MONTHLY_POINT_MISS_ALERT = 2;
+
+export function monthlyPointMissedTwice(
+  points: readonly MonthlyPoint[],
+  proposedPeriods: readonly string[],
+  today: string = todayInParis(),
+): boolean {
+  return monthlyPointMisses(points, proposedPeriods, today) >= MONTHLY_POINT_MISS_ALERT;
+}
+
+/**
+ * Ce que dit l'alerte, et elle ne met personne en cause.
+ *
+ * « Sans réponse » comme ailleurs dans ce module : le client n'a pas refusé, il
+ * n'a pas répondu, et c'est à nous de reprendre contact.
+ */
+export function monthlyPointMissLine(misses: number): string {
+  if (misses <= 1) return "1 invitation sans réponse";
+  return `${misses} invitations sans réponse, de suite`;
+}
+
+/**
  * Ce qu'on lit sur la carte du client, en une ligne.
  *
  * Toujours la même construction : où en est le mois en cours, puis depuis quand

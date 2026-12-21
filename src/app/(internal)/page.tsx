@@ -27,8 +27,11 @@ import { WeeklyAdviceCard } from "./WeeklyAdviceCard";
 import { WeeklyAdviceCompute } from "./WeeklyAdviceCompute";
 import { TrackingReportReminders, type TrackingReportReminderRow } from "./TrackingReportReminders";
 import { EditorialEventAlerts } from "./EditorialEventAlerts";
+import { MonthlyPointAlerts, type MonthlyPointAlertRow } from "./MonthlyPointAlerts";
 import { DashboardPanels, type DashboardPanel } from "./DashboardPanels";
 import { readEditorialEventAlerts } from "@/lib/internal/editorial-events-read";
+import { readMonthlyPoints } from "@/lib/internal/monthly-point-read";
+import { monthlyPointMisses, MONTHLY_POINT_MISS_ALERT } from "@/lib/domain/monthly-point";
 import { findTrackingProduct, trackingMonthLabel } from "@/lib/domain/monthly-tracking";
 
 /*
@@ -193,6 +196,39 @@ export default async function DashboardPage() {
    * ligne, et le message se lit avant d'être envoyé.
    */
   const eventAlerts = await readEditorialEventAlerts();
+
+  /*
+   * Clients qui ne prennent plus leur point mensuel.
+   *
+   * Deux invitations de suite sans réponse : le seuil et le comptage vivent
+   * dans `@/lib/domain/monthly-point`, qui ne retient que les mois où une
+   * invitation est réellement partie — un dossier qu'on a cessé d'inviter
+   * n'a rien manqué, et l'inscrire ici reviendrait à lui reprocher notre
+   * propre oubli.
+   *
+   * Lu sous la RLS de la session : un community manager ne voit remonter que
+   * ses clients.
+   */
+  const monthlyPoints = await readMonthlyPoints(today);
+  const monthlyPointRows: MonthlyPointAlertRow[] = producible
+    .map((client): MonthlyPointAlertRow | null => {
+      const entry = monthlyPoints.get(client.id);
+      if (!entry) return null;
+      const misses = monthlyPointMisses(entry.points, entry.proposedPeriods, today);
+      if (misses < MONTHLY_POINT_MISS_ALERT) return null;
+      const held = entry.points
+        .filter((point) => point.state === "reserve" || point.state === "honore")
+        .map((point) => point.period)
+        .sort();
+      return {
+        clientId: client.id,
+        clientName: client.name,
+        misses,
+        lastHeld: held[held.length - 1] ?? null,
+      };
+    })
+    .filter((row): row is MonthlyPointAlertRow => row !== null)
+    .sort((a, b) => b.misses - a.misses || a.clientName.localeCompare(b.clientName, "fr"));
 
   /*
    * Comptes rendus de suivi mensuel à remplir.
@@ -442,6 +478,16 @@ export default async function DashboardPage() {
       badge: `${shootingRows.length}`,
       tone: "alert",
       content: <ShootingReminders rows={shootingRows}/>,
+    });
+  }
+  if (monthlyPointRows.length > 0) {
+    panels.push({
+      key: "point-mensuel",
+      label: "Point mensuel",
+      icon: "message",
+      badge: `${monthlyPointRows.length}`,
+      tone: "alert",
+      content: <MonthlyPointAlerts rows={monthlyPointRows}/>,
     });
   }
   if (eventAlerts.length > 0) {

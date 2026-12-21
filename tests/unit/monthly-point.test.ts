@@ -3,7 +3,12 @@ import {
   MONTHLY_POINT_NOT_PROPOSED,
   MONTHLY_POINT_SILENCE_MONTHS,
   currentMonthlyPointState,
+  MONTHLY_POINT_MISS_ALERT,
+  MONTHLY_POINT_TRACKED_SINCE,
   monthlyPointLine,
+  monthlyPointMissLine,
+  monthlyPointMisses,
+  monthlyPointMissedTwice,
   monthlyPointPeriod,
   monthlyPointSilent,
   monthsBetween,
@@ -166,5 +171,73 @@ describe("le webhook d'agenda", () => {
 
   it("refuse une adresse qui n'en est pas une", () => {
     expect(readCalBooking(body("BOOKING_CREATED", { attendees: [{ email: "pas-une-adresse" }] }))?.email).toBeNull();
+  });
+});
+
+describe("les points mensuels manqués", () => {
+  it("ne compte que les mois où une invitation est partie", () => {
+    // Trois mois sans point, mais une seule invitation : un seul manqué.
+    expect(monthlyPointMisses([], ["2027-02-01"], "2027-03-10")).toBe(1);
+  });
+
+  it("compte deux invitations consécutives restées sans réponse", () => {
+    expect(monthlyPointMisses([], ["2027-01-01", "2027-02-01"], "2027-03-10")).toBe(2);
+  });
+
+  it("ignore le mois en cours, qui n'est pas fini", () => {
+    // L'invitation de mars est partie le 5, on est le 10 : rien n'est manqué.
+    expect(monthlyPointMisses([], ["2027-03-01"], "2027-03-10")).toBe(0);
+  });
+
+  it("s'arrête au dernier point tenu", () => {
+    const points = [point("2027-01-01", "honore")];
+    expect(monthlyPointMisses(points, ["2026-12-01", "2027-01-01", "2027-02-01"], "2027-03-10")).toBe(1);
+  });
+
+  it("compte un point réservé puis annulé comme manqué", () => {
+    const points = [point("2027-02-01", "annule"), point("2027-01-01", "annule")];
+    expect(monthlyPointMisses(points, ["2027-01-01", "2027-02-01"], "2027-03-10")).toBe(2);
+  });
+
+  it("ne compte pas un point réservé mais pas encore marqué fait", () => {
+    const points = [point("2027-02-01", "reserve")];
+    expect(monthlyPointMisses(points, ["2027-01-01", "2027-02-01"], "2027-03-10")).toBe(0);
+  });
+
+  it("s'interrompt dès qu'un mois n'a pas été proposé", () => {
+    // Février proposé, janvier oublié par l'agence : la série s'arrête à un.
+    expect(monthlyPointMisses([], ["2026-12-01", "2027-02-01"], "2027-03-10")).toBe(1);
+  });
+
+  it("franchit le passage à l'année", () => {
+    expect(monthlyPointMisses([], ["2027-11-01", "2027-12-01"], "2028-01-10")).toBe(2);
+  });
+
+  it("alerte à partir de deux manqués, pas avant", () => {
+    expect(MONTHLY_POINT_MISS_ALERT).toBe(2);
+    expect(monthlyPointMissedTwice([], ["2027-02-01"], "2027-03-10")).toBe(false);
+    expect(monthlyPointMissedTwice([], ["2027-01-01", "2027-02-01"], "2027-03-10")).toBe(true);
+  });
+
+  it("ne compte aucun mois d'avant le retour des réservations", () => {
+    // Octobre à décembre 2026 : le lien était encore sur Calendly, rien ne
+    // revenait. Un silence qu'on ne pouvait pas constater n'est pas un manqué.
+    expect(MONTHLY_POINT_TRACKED_SINCE).toBe("2027-01-01");
+    expect(monthlyPointMisses([], ["2026-10-01", "2026-11-01", "2026-12-01"], "2026-12-21")).toBe(0);
+    expect(monthlyPointMissedTwice([], ["2026-10-01", "2026-11-01", "2026-12-01"], "2026-12-21")).toBe(false);
+  });
+
+  it("alerte dès que deux mois suivis se taisent", () => {
+    expect(monthlyPointMisses([], ["2027-01-01", "2027-02-01"], "2027-03-10")).toBe(2);
+  });
+
+  it("n'enjambe pas le plancher pour prolonger une série", () => {
+    // Janvier manqué, et décembre 2026 ne vient pas gonfler le compte.
+    expect(monthlyPointMisses([], ["2026-12-01", "2027-01-01"], "2027-02-10")).toBe(1);
+  });
+
+  it("écrit le compte sans mettre le client en cause", () => {
+    expect(monthlyPointMissLine(2)).toBe("2 invitations sans réponse, de suite");
+    expect(monthlyPointMissLine(1)).toBe("1 invitation sans réponse");
   });
 });

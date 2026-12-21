@@ -20,6 +20,15 @@ export interface ClientMonthlyPoints {
   points: MonthlyPoint[];
   /** Une invitation est partie ce mois-ci pour ce client. */
   proposedThisMonth: boolean;
+  /**
+   * Les mois où une invitation est effectivement partie, du plus ancien au plus
+   * récent.
+   *
+   * Sans cet historique, on ne peut pas distinguer un client qui ne répond plus
+   * d'un client qu'on a cessé d'inviter, et l'alerte des points manqués
+   * reprocherait au premier ce qui est la faute du second.
+   */
+  proposedPeriods: string[];
 }
 
 function parseState(value: unknown): MonthlyPointState {
@@ -41,18 +50,25 @@ export async function readMonthlyPoints(
       .from("client_monthly_points")
       .select("client_id, period, state, scheduled_for, source")
       .order("period", { ascending: true }),
+    /*
+     * Les invitations des douze derniers mois, pas seulement celles du mois en
+     * cours : l'alerte des points manqués remonte plusieurs mois en arrière, et
+     * une seconde requête pour le mois courant aurait donné deux lectures d'un
+     * même fait.
+     */
     supabase
       .from("client_follow_up_emails")
-      .select("client_id")
-      .eq("period_month", period)
-      .not("sent_at", "is", null),
+      .select("client_id, period_month")
+      .gte("period_month", monthsAgo(period, 12))
+      .not("sent_at", "is", null)
+      .order("period_month", { ascending: true }),
   ]);
 
   const byClient = new Map<string, ClientMonthlyPoints>();
   const entry = (clientId: string): ClientMonthlyPoints => {
     const known = byClient.get(clientId);
     if (known) return known;
-    const fresh: ClientMonthlyPoints = { points: [], proposedThisMonth: false };
+    const fresh: ClientMonthlyPoints = { points: [], proposedThisMonth: false, proposedPeriods: [] };
     byClient.set(clientId, fresh);
     return fresh;
   };
@@ -67,8 +83,18 @@ export async function readMonthlyPoints(
     });
   }
   for (const row of sent ?? []) {
-    entry(row.client_id as string).proposedThisMonth = true;
+    const slot = entry(row.client_id as string);
+    const month = String(row.period_month).slice(0, 10);
+    slot.proposedPeriods.push(month);
+    if (month === period) slot.proposedThisMonth = true;
   }
 
   return byClient;
+}
+
+/** Le premier du mois, `count` mois avant la période donnée. */
+function monthsAgo(period: string, count: number): string {
+  const [year, month] = period.split("-").map(Number);
+  const index = year! * 12 + (month! - 1) - count;
+  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}-01`;
 }
