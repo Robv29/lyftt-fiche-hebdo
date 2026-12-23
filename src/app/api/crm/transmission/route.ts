@@ -43,6 +43,22 @@ const transmissionSchema = z.object({
     (value) => !value || !Number.isNaN(Date.parse(value)),
     "Date de composition du menu invalide.",
   ),
+  /*
+   * L'adresse publique du menu composé, portant le jeton du dossier.
+   *
+   * Seul `https` est accepté. Cette valeur finit dans un `href` lu par la
+   * production : un `javascript:` y serait exécuté dans leur session. Le
+   * schéma le refuse ici, la contrainte de base le refuse aussi — deux
+   * barrières, parce que celle du code disparaît au premier refactor.
+   */
+  menu_url: z.string().trim().url().max(500).startsWith("https://", "Le lien du menu doit être en https.")
+    .optional().nullable(),
+  /*
+   * La branche d'où vient le dossier. La fiche n'a aucun moyen de la deviner :
+   * un dossier de formation financée et un dossier de la branche devis
+   * arrivent par la même route, avec les mêmes champs.
+   */
+  origine: z.enum(["formation", "direct"]).optional().nullable(),
 });
 
 export async function POST(request: NextRequest) {
@@ -99,6 +115,8 @@ export async function POST(request: NextRequest) {
         telephone: input.telephone,
         fiche_mission: input.fiche_mission,
         montant_ca: input.montant_ca ?? null,
+        menu_url: input.menu_url,
+        origine: input.origine,
         menu_compose_le: input.menu_compose_le
           ? new Date(input.menu_compose_le).toISOString()
           : null,

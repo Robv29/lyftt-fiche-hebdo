@@ -10,6 +10,7 @@ import {
   formatMontantCa,
   formatParisDateTime,
   menuAffiche,
+  lienMenuClient,
   menuDivergeDepuisValidation,
   parisDateTimeLocalValue,
   prochaineEtapeTransmission,
@@ -43,6 +44,15 @@ export interface TransmissionRow {
   ficheMissionMajLe: string | null;
   montantCa: number | null;
   menuComposeLe: string | null;
+  /**
+   * Adresse publique du menu composé, telle que le CRM l'envoie.
+   *
+   * Elle porte un jeton par dossier : la fiche ne peut pas la reconstituer,
+   * et une fiche transmise avant cette mesure n'en a pas.
+   */
+  menuUrl: string | null;
+  /** Branche d'origine : `formation` (financée) ou `direct` (branche devis). */
+  origine: string | null;
   dateRdv: string | null;
   statut: string;
   clientId: string | null;
@@ -166,6 +176,7 @@ function CarteTransmission({
   const prochaine = prochaineEtapeTransmission(row);
   const menu = menuAffiche(row);
   const diverge = menuDivergeDepuisValidation(row);
+  const lienMenu = lienMenuClient(row);
 
   const corps: Record<EtapeTransmissionKey, ReactNode> = {
     menu: (
@@ -184,6 +195,26 @@ function CarteTransmission({
             <p className="text-xs italic text-ink-faint">
               Le client n&apos;a pas encore composé son menu.
             </p>
+          )}
+          {/*
+            Le menu tel que le client l'a rempli, sur la page du CRM.
+            Le texte ci-dessus est une copie figée au moment de la signature ;
+            ce lien ouvre la page elle-même, qui reste la version du client.
+            Réservé aux dossiers de la formation financée : la branche devis
+            est interne et n'a pas de menu composé par le client.
+            `noreferrer` pour ne pas annoncer au CRM d'où vient le clic — le
+            jeton se trouve déjà dans l'adresse, inutile d'en dire plus.
+          */}
+          {lienMenu && (
+            <a
+              href={lienMenu}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#0b63ad] hover:underline"
+            >
+              <Icon name="send" className="h-3.5 w-3.5"/>
+              Ouvrir le menu rempli par le client
+            </a>
           )}
         </div>
 

@@ -44,7 +44,7 @@ export default async function TransmissionPage() {
      * lui-même — la recopier sur la fiche créerait une seconde vérité, vouée
      * à diverger.
      */
-    .select("id, crm_prospect_id, entreprise, contact_prenom, contact_nom, email, telephone, fiche_mission, menu_corrige, fiche_mission_maj_le, montant_ca, menu_compose_le, date_rdv, statut, client_id, menu_valide_le, recap_envoye_le, recap_envoye_a, clients ( created_at )")
+    .select("id, crm_prospect_id, entreprise, contact_prenom, contact_nom, email, telephone, fiche_mission, menu_corrige, fiche_mission_maj_le, montant_ca, menu_compose_le, menu_url, origine, date_rdv, statut, client_id, menu_valide_le, recap_envoye_le, recap_envoye_a, clients ( created_at )")
     .in("statut", ["a_traiter", "traite"])
     .limit(200);
 
@@ -69,6 +69,8 @@ export default async function TransmissionPage() {
       ficheMissionMajLe: row.fiche_mission_maj_le,
       montantCa: row.montant_ca === null ? null : Number(row.montant_ca),
       menuComposeLe: row.menu_compose_le,
+      menuUrl: row.menu_url,
+      origine: row.origine,
       dateRdv: row.date_rdv,
       statut: row.statut,
       clientId: row.client_id,

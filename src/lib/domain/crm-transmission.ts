@@ -254,3 +254,41 @@ export function menuDivergeDepuisValidation(fiche: {
   const recu = instant(fiche.ficheMissionMajLe);
   return valide !== null && recu !== null && recu > valide;
 }
+
+/* ---------------------------------------------------------------------------
+ * Le lien vers le menu rempli par le client
+ * ------------------------------------------------------------------------- */
+
+/** Ce qu'il faut savoir d'une fiche pour décider d'afficher le lien. */
+export interface SourceMenuClient {
+  /** Adresse publique du menu, envoyée par le CRM. */
+  menuUrl: string | null;
+  /** Branche d'origine du dossier, telle que le CRM la déclare. */
+  origine: string | null;
+}
+
+/**
+ * L'adresse du menu à ouvrir depuis la fiche, ou `null`.
+ *
+ * Trois refus, et chacun répond à une question qu'on se pose en relisant une
+ * fiche :
+ *
+ *   * **Pas de lien sans origine connue.** Les fiches transmises avant cette
+ *     mesure n'ont pas d'origine. Les traiter comme de la formation
+ *     afficherait un lien mort ; les traiter comme du direct serait un choix
+ *     tout aussi inventé. On n'affiche rien, ce qui est exactement ce qu'on
+ *     sait.
+ *   * **Pas de lien hors formation.** C'est ce qui a été demandé, et la
+ *     raison tient : la branche devis est interne, le client n'y compose
+ *     aucun menu.
+ *   * **Pas de lien qui ne soit pas `https`.** Cette valeur part dans un
+ *     `href` cliqué par la production. La route et la base refusent déjà
+ *     autre chose ; ce troisième refus est celui qui tient si une fiche
+ *     ancienne, écrite avant les contraintes, portait n'importe quoi.
+ */
+export function lienMenuClient(source: SourceMenuClient): string | null {
+  if (source.origine !== "formation") return null;
+  const url = source.menuUrl?.trim();
+  if (!url || !url.startsWith("https://")) return null;
+  return url;
+}

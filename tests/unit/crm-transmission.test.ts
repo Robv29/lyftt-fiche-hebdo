@@ -4,6 +4,7 @@ import {
   contactFullName,
   escapeLikePattern,
   formatMontantCa,
+  lienMenuClient,
   parisDateTimeLocalValue,
   parisDateTimeToIso,
   telHref,
@@ -114,5 +115,34 @@ describe("fiches transmises par le CRM", () => {
 
     expect(parisDateTimeToIso("pas une date")).toBeNull();
     expect(parisDateTimeLocalValue(null)).toBe("");
+  });
+});
+
+describe("le lien vers le menu rempli par le client", () => {
+  const formation = { origine: "formation", menuUrl: "https://crm.test/menu/jeton" };
+
+  it("ouvre le menu d'un dossier de formation", () => {
+    expect(lienMenuClient(formation)).toBe("https://crm.test/menu/jeton");
+  });
+
+  it("n'affiche rien pour la branche devis", () => {
+    expect(lienMenuClient({ ...formation, origine: "direct" })).toBeNull();
+  });
+
+  it("n'affiche rien quand l'origine est inconnue", () => {
+    // Les fiches d'avant la mesure : on ne devine pas leur branche.
+    expect(lienMenuClient({ ...formation, origine: null })).toBeNull();
+  });
+
+  it("n'affiche rien sans adresse", () => {
+    expect(lienMenuClient({ origine: "formation", menuUrl: null })).toBeNull();
+    expect(lienMenuClient({ origine: "formation", menuUrl: "   " })).toBeNull();
+  });
+
+  it("refuse une adresse qui n'est pas en https", () => {
+    // Un `javascript:` recopié dans un href s'exécuterait dans la session de
+    // qui relit la fiche.
+    expect(lienMenuClient({ origine: "formation", menuUrl: "javascript:alert(1)" })).toBeNull();
+    expect(lienMenuClient({ origine: "formation", menuUrl: "http://crm.test/menu/jeton" })).toBeNull();
   });
 });
