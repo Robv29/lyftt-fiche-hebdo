@@ -3,7 +3,7 @@ import { createSupabaseServerClient, getCurrentProfile } from "@/lib/supabase/se
 import { appRoleLabel } from "@/lib/domain/types";
 import { nextDay, todayInParis } from "@/lib/domain/client-lifecycle";
 import { InternalShell } from "@/components/InternalShell";
-import type { NavEntry } from "@/lib/domain/internal-nav";
+import { withOverviewCounter, type NavEntry } from "@/lib/domain/internal-nav";
 import { EDITORIAL_ROLES } from "@/lib/internal/authorization";
 import { PRODUCTION_LEAD_ROLES } from "@/lib/domain/production-board";
 import { countUnclassifiedShootings } from "@/lib/shootings/query";
@@ -421,7 +421,25 @@ export default async function InternalLayout({
    * se limite donc à la carte et aux fiches clients — lui proposer Planning ou
    * Production l'enverrait sur des écrans que la RLS lui laisse vides.
    */
-  const links: NavEntry[] = profile.role === "commercial"
+  /*
+   * Le compteur de la vue d'ensemble.
+   *
+   * Robin : « sur vue d'ensemble ajoute point rouge avec nombre d'alerte
+   * dessus qu'elles soient rouges ou oranges. » Une alerte qui vit sur une
+   * entrée repliée, ou sur un écran qu'on n'ouvre pas ce matin-là, ne se voit
+   * pas — et la vue d'ensemble est la seule page que tout le monde ouvre.
+   *
+   * Le compte se fait **sur la liste déjà construite**, après filtrage par
+   * rôle : chacun voit le nombre d'alertes qui le concernent, et personne ne
+   * compte un écran que la RLS lui ferme. Recompter les règles ici en aurait
+   * fait une seconde vérité, qui aurait divergé au premier ajout d'écran.
+   *
+   * Les deux teintes comptent pour une. La distinction rouge / orange dit
+   * l'urgence, pas l'existence : sur un compteur unique, les séparer
+   * obligerait à lire deux chiffres pour savoir s'il se passe quelque chose.
+   * La teinte la plus grave reste visible sur l'entrée elle-même.
+   */
+  const links: NavEntry[] = withOverviewCounter(profile.role === "commercial"
     ? [
         { href: "/implantations", label: "Nos implantations", icon: "map", badge: null },
         { href: "/clients", label: "Clients", icon: "users", badge: null, alert: dossierAlert },
@@ -429,7 +447,7 @@ export default async function InternalLayout({
     : isProduction
     ? [{ href: "/production", label: "Corrections clients", icon: "layers", badge: productionBadge, alert: productionAlert }]
     : [
-        { href: "/", label: "Vue d’ensemble", icon: "dashboard", badge: null },
+        { href: "/", label: "Vue d’ensemble", icon: "dashboard", badge: null, overviewCounter: true },
         /*
          * La réunion est rangée dans « Le quotidien », juste après la vue
          * d'ensemble : c'est l'ordre dans lequel le lundi se déroule. Elle
@@ -469,7 +487,7 @@ export default async function InternalLayout({
               { href: "/utilisateurs", label: "Équipe", icon: "settings", badge: null },
             ]
           : []),
-      ];
+      ]);
 
   return (
     <>

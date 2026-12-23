@@ -57,6 +57,14 @@ export interface NavEntry {
   icon: string;
   badge?: number | null;
   alert?: NavAlert | null;
+  /**
+   * Cette entrée porte le compte des alertes de toute la navigation.
+   *
+   * Une seule entrée le porte — la vue d'ensemble. Le marqueur existe pour que
+   * `sectionSummary` sache ne pas l'additionner : son compteur résume les
+   * autres entrées, il n'est pas un travail de plus.
+   */
+  overviewCounter?: boolean;
 }
 
 export interface NavSection {
@@ -149,7 +157,10 @@ export function sectionSummary(section: NavSection): { badge: number; alert: Nav
   let alert: NavAlert | null = null;
 
   for (const entry of section.entries) {
-    badge += entry.badge ?? 0;
+    // Le compteur de la vue d'ensemble résume les autres entrées : l'ajouter au
+    // total de sa section ferait compter deux fois les mêmes alertes, et une
+    // section repliée annoncerait plus de travail qu'elle n'en contient.
+    if (!entry.overviewCounter) badge += entry.badge ?? 0;
     if (!entry.alert) continue;
     const candidate: NavAlert = {
       label: `${entry.label} : ${entry.alert.label}`,
@@ -183,4 +194,28 @@ export function activeNavEntry(entries: readonly NavEntry[], pathname: string): 
 export function activeSectionKey(sections: readonly NavSection[], pathname: string): string | null {
   return sections.find((section) => section.entries.some((entry) => isNavEntryActive(entry, pathname)))?.key
     ?? null;
+}
+
+/**
+ * Le nombre d'alertes portées par la navigation, les deux teintes confondues.
+ *
+ * Le compteur de la vue d'ensemble ne se compte pas lui-même : il n'est pas une
+ * alerte, il en est le résumé.
+ */
+export function countNavAlerts(entries: readonly NavEntry[]): number {
+  return entries.filter((entry) => !entry.overviewCounter && entry.alert).length;
+}
+
+/**
+ * La même liste, le compteur d'alertes posé sur la vue d'ensemble.
+ *
+ * Zéro alerte ne laisse **aucune pastille** : un compteur à zéro affiché en
+ * permanence apprend à ne plus regarder cet endroit, et c'est précisément
+ * l'endroit qu'on veut pouvoir croire le jour où il affiche trois.
+ */
+export function withOverviewCounter(entries: readonly NavEntry[]): NavEntry[] {
+  const alerts = countNavAlerts(entries);
+  return entries.map((entry) => (
+    entry.overviewCounter ? { ...entry, badge: alerts > 0 ? alerts : null } : entry
+  ));
 }

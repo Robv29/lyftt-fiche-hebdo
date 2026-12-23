@@ -4,10 +4,12 @@ import {
   NAV_SECTIONS,
   activeNavEntry,
   activeSectionKey,
+  countNavAlerts,
   groupNavEntries,
   isNavEntryActive,
   navShortLabel,
   sectionSummary,
+  withOverviewCounter,
   type NavEntry,
 } from "@/lib/domain/internal-nav";
 
@@ -168,3 +170,55 @@ function longLabel(href: string): string {
   };
   return labels[href] ?? href;
 }
+
+describe("le compteur d'alertes de la vue d'ensemble", () => {
+  const entries: NavEntry[] = [
+    { href: "/", label: "Vue d’ensemble", icon: "dashboard", badge: null, overviewCounter: true },
+    { href: "/reunion", label: "Réunion", icon: "bell", badge: null, alert: { label: "à remplir", tone: "decision" } },
+    { href: "/shootings", label: "Shootings", icon: "camera", badge: null, alert: { label: "échéance proche" } },
+    { href: "/retours", label: "Tickets clients", icon: "message", badge: 4 },
+  ];
+
+  it("compte les alertes rouges et oranges ensemble", () => {
+    expect(countNavAlerts(entries)).toBe(2);
+  });
+
+  it("ne compte pas les simples compteurs", () => {
+    // Quatre tickets ne sont pas une alerte : c'est du travail déjà chiffré.
+    expect(countNavAlerts([{ href: "/retours", label: "Tickets", icon: "message", badge: 9 }])).toBe(0);
+  });
+
+  it("pose le total sur la vue d’ensemble, et nulle part ailleurs", () => {
+    const withCounter = withOverviewCounter(entries);
+    expect(withCounter.find((entry) => entry.href === "/")?.badge).toBe(2);
+    expect(withCounter.find((entry) => entry.href === "/reunion")?.badge).toBeNull();
+  });
+
+  it("n’affiche aucune pastille quand rien n’alerte", () => {
+    const calme: NavEntry[] = [
+      { href: "/", label: "Vue d’ensemble", icon: "dashboard", badge: null, overviewCounter: true },
+      { href: "/retours", label: "Tickets", icon: "message", badge: 3 },
+    ];
+    expect(withOverviewCounter(calme)[0]!.badge).toBeNull();
+  });
+
+  it("ne compte que ce que le rôle voit", () => {
+    // La liste arrive déjà filtrée : un écran absent ne pèse pas sur le compte.
+    const commercial: NavEntry[] = [
+      { href: "/", label: "Vue d’ensemble", icon: "dashboard", badge: null, overviewCounter: true },
+      { href: "/clients", label: "Clients", icon: "users", badge: null, alert: { label: "dossiers incomplets" } },
+    ];
+    expect(withOverviewCounter(commercial)[0]!.badge).toBe(1);
+  });
+
+  it("ne fait pas compter deux fois une alerte à sa section", () => {
+    const section = {
+      key: "quotidien",
+      label: "Le quotidien",
+      entries: withOverviewCounter(entries).filter((entry) => entry.href === "/" || entry.href === "/reunion"),
+    };
+    // Le compteur de la vue d’ensemble vaut 2 ; la section n’en hérite pas.
+    expect(sectionSummary(section as never).badge).toBe(0);
+    expect(sectionSummary(section as never).alert?.tone).toBe("decision");
+  });
+});
