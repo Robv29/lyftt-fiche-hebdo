@@ -99,11 +99,40 @@ const approveItemSchema = z.object({
  */
 async function ensureSheetIsWithClient(sheetId: string): Promise<void> {
   const supabase = createSupabaseAdminClient();
+  const promotable = ["draft", "internal_review", "ready_to_send"];
+
+  /*
+   * La date d'envoi d'abord, le statut ensuite — et c'est l'ordre qui compte.
+   *
+   * Cette promotion a creusé pendant des mois l'écart entre le travail produit
+   * et le travail compté comme livré : dix-neuf fiches ont atteint « validée
+   * par le client » sans jamais porter de date d'envoi, parce qu'on changeait
+   * ici le statut sans la poser. Les bilans annuels comptaient donc moins de
+   * semaines livrées qu'il n'y en avait eu, et personne ne pouvait trancher
+   * entre « jamais parti » et « parti sans être noté ».
+   *
+   * La date n'est posée que si elle manque, et sans regarder le statut : une
+   * action passée par un lien valide prouve la réception quel que soit le
+   * marquage interne, y compris « nouvelle version à envoyer ». Une fiche qui
+   * porte déjà une date garde celle de son premier envoi, qui est celle qui
+   * compte pour le client. La promotion du statut, elle, reste bornée aux
+   * trois états d'avant-envoi : elle ne doit pas faire reculer une fiche déjà
+   * validée.
+   *
+   * Et la contrainte `weekly_sheets_envoi_date_coherente` refuse désormais un
+   * statut d'après-envoi sans date : promouvoir le statut en premier échouerait.
+   */
+  await supabase
+    .from("weekly_sheets")
+    .update({ sent_to_client_at: new Date().toISOString() })
+    .eq("id", sheetId)
+    .is("sent_to_client_at", null);
+
   await supabase
     .from("weekly_sheets")
     .update({ status: "sent_to_client" })
     .eq("id", sheetId)
-    .in("status", ["draft", "internal_review", "ready_to_send"]);
+    .in("status", promotable);
 }
 
 export async function approveItem(
