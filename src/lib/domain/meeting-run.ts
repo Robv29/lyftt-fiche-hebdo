@@ -509,6 +509,38 @@ export function nextStageKey(key: MeetingRunStageKey): MeetingRunStageKey | null
  * a plus rien après, c'est que le moment est fini et que le bouton doit changer
  * de phrase.
  */
+/**
+ * Ce moment est-il déjà atteint, et donc ouvrable d'un clic ?
+ *
+ * **La navigation est linéaire, et c'est une demande.** Les onglets de
+ * l'en-tête permettaient d'atteindre n'importe quel moment : l'étape des
+ * mesures — « La semaine dernière » — se sautait donc d'un clic, alors qu'elle
+ * est la seule à ne rien attendre et que personne ne la réclame à la clôture.
+ * Elle se survolait, et la réunion commençait aux sujets.
+ *
+ * Ne sont ouverts que les moments déjà atteints : tout ce qui est derrière,
+ * plus celui où l'on se tient. On avance par le bouton, qui fait passer par
+ * chaque dossier — y compris les cartes de mesures, que `nextFolder` fait
+ * défiler une à une même lorsqu'elles n'attendent aucune réponse.
+ *
+ * Revenir en arrière reste libre : interdire la marche arrière empêcherait de
+ * corriger un verdict, ce qui est l'inverse du but.
+ */
+export function meetingStageReached(
+  furthest: MeetingRunStageKey,
+  key: MeetingRunStageKey,
+): boolean {
+  return MEETING_RUN_STAGE_KEYS.indexOf(key) <= MEETING_RUN_STAGE_KEYS.indexOf(furthest);
+}
+
+/** Le plus avancé des deux moments, pour ne jamais reculer la borne atteinte. */
+export function meetingFurthestStage(
+  furthest: MeetingRunStageKey,
+  key: MeetingRunStageKey,
+): MeetingRunStageKey {
+  return meetingStageReached(furthest, key) ? furthest : key;
+}
+
 export function nextFolder(folders: readonly MeetingFolder[], cursor: number): number | null {
   for (let index = cursor + 1; index < folders.length; index += 1) {
     if (!folders[index].done) return index;

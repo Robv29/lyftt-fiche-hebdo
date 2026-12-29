@@ -14,6 +14,8 @@ import {
   stepsWithoutStage,
   type MeetingFolder,
   type MeetingRunInput,
+  meetingStageReached,
+  meetingFurthestStage,
 } from "@/lib/domain/meeting-run";
 import { MEETING_STEPS, type MeetingClientReview, type MeetingShooting } from "@/lib/domain/weekly-meeting";
 
@@ -394,5 +396,53 @@ describe("l'ordre des dossiers clients", () => {
     const split = splitMeetingClients(lines);
     const all = [...split.pressing, ...split.quiet].map((line) => line.clientId).sort();
     expect(all).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("la navigation est linéaire", () => {
+  it("ouvre ce qui est derrière et le moment où l'on se tient, rien devant", () => {
+    expect(meetingStageReached("sujets", "mise_en_route")).toBe(true);
+    expect(meetingStageReached("sujets", "clients")).toBe(true);
+    expect(meetingStageReached("sujets", "sujets")).toBe(true);
+    expect(meetingStageReached("sujets", "shootings")).toBe(false);
+    expect(meetingStageReached("sujets", "cloture")).toBe(false);
+  });
+
+  it("ferme tout sauf le premier moment au début de la réunion", () => {
+    /*
+     * Le cas visé : « La semaine dernière » ne compte rien et ne retient pas la
+     * clôture. Tant qu'elle était ouvrable par un onglet, la réunion pouvait
+     * commencer aux sujets.
+     */
+    const ouverts = MEETING_RUN_STAGE_KEYS
+      .filter((key) => meetingStageReached("mise_en_route", key));
+    expect(ouverts).toEqual(["mise_en_route"]);
+  });
+
+  it("ne recule jamais la borne atteinte quand on revient en arrière", () => {
+    /*
+     * Revenir corriger un verdict ne doit pas refermer les moments déjà vus :
+     * l'animateur serait prisonnier de son propre retour en arrière.
+     */
+    expect(meetingFurthestStage("shootings", "clients")).toBe("shootings");
+    expect(meetingFurthestStage("clients", "shootings")).toBe("shootings");
+    expect(meetingFurthestStage("clients", "clients")).toBe("clients");
+  });
+
+  it("fait défiler les cartes de mesures une à une, même sans rien à y répondre", () => {
+    /*
+     * C'est ce qui rend la navigation linéaire tenable : on atteint le moment
+     * suivant par le bouton, et le bouton passe par chaque carte. Si
+     * `nextFolder` sautait les dossiers déjà faits, l'étape des mesures se
+     * traverserait d'un seul clic et le verrou ne servirait à rien.
+     */
+    const cartes = [
+      { key: "a", done: true },
+      { key: "b", done: true },
+      { key: "c", done: true },
+    ];
+    expect(nextFolder(cartes, 0)).toBe(1);
+    expect(nextFolder(cartes, 1)).toBe(2);
+    expect(nextFolder(cartes, 2)).toBe(null);
   });
 });

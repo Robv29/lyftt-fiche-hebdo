@@ -15,7 +15,8 @@ import {
   splitMeetingClients,
   type MeetingFolder,
   type MeetingRunStageKey,
-} from "@/lib/domain/meeting-run";
+  meetingStageReached,
+  meetingFurthestStage,} from "@/lib/domain/meeting-run";
 import {
   meetingClosingLabel,
   MEETING_STEPS,
@@ -239,8 +240,24 @@ function ImmersionSurface({
 
   // Le moment où reprendre est lu **une fois**, à l'ouverture : ensuite c'est
   // l'animateur qui mène, et un recalcul lui reprendrait la main sous les doigts.
-  const [stageKey, setStageKey] = useState<MeetingRunStageKey>(() => run.resume);
+  const [stageKey, setStageKeyState] = useState<MeetingRunStageKey>(() => run.resume);
+  /*
+   * Jusqu'où l'on est allé. On reprend là où la réunion en était : une réunion
+   * déjà entamée ne renvoie pas l'animateur au début, et une réunion neuve
+   * ouvre sur le premier moment, donc sur les mesures.
+   */
+  const [furthest, setFurthest] = useState<MeetingRunStageKey>(() => run.resume);
   const [cursor, setCursor] = useState(0);
+
+  /*
+   * Le seul chemin pour changer de moment : il avance la borne atteinte en
+   * même temps. Deux chemins, et l'un des deux aurait un jour oublié de la
+   * pousser — l'onglet serait alors resté fermé sur un moment déjà vu.
+   */
+  const setStageKey = (key: MeetingRunStageKey) => {
+    setStageKeyState(key);
+    setFurthest((current) => meetingFurthestStage(current, key));
+  };
 
   const stage = run.stages.find((entry) => entry.key === stageKey)!;
 
@@ -429,8 +446,17 @@ function ImmersionSurface({
                       className={`flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-semibold transition-transform active:scale-95 ${
                         active
                           ? "border-ink bg-ink text-white"
-                          : "border-line bg-white text-ink-soft hover:text-ink"
+                          : meetingStageReached(furthest, entry.key)
+                            ? "border-line bg-white text-ink-soft hover:text-ink"
+                            // Un moment pas encore atteint : visible, mais pas cliquable.
+                            : "cursor-not-allowed border-dashed border-line bg-white text-ink-faint opacity-60"
                       }`}
+                      disabled={!meetingStageReached(furthest, entry.key)}
+                      title={
+                        meetingStageReached(furthest, entry.key)
+                          ? undefined
+                          : "On y vient avec le bouton du bas, moment après moment."
+                      }
                       onClick={() => setStageKey(entry.key)}
                     >
                       {stepPosition !== null && (
