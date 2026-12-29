@@ -56,6 +56,7 @@ export default async function ClientsPage({
         contactCount: (c.client_contacts as unknown as unknown[] | null)?.length ?? 0,
         hasManager: assignments.some((assignment) => assignment.role === "community_manager"),
         whatsappGroup: (c as { whatsapp_group_name?: string | null }).whatsapp_group_name ?? null,
+        contractStartDate: c.contract_start_date ?? null,
         settings: parseDossierSettings(typeof c.notes === "string" ? c.notes : null),
       });
       /*

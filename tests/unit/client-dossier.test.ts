@@ -19,6 +19,7 @@ function complete(overrides: Partial<ClientDossierRow> = {}): ClientDossierRow {
     contactCount: 1,
     hasManager: true,
     whatsappGroup: "LYFTT × Garage des Carmes",
+    contractStartDate: "2026-09-01",
     settings: {
       clientType: "garage",
       activity: "Garage automobile",
@@ -63,6 +64,7 @@ describe("la complétude d'une fiche client", () => {
       contactCount: 0,
       hasManager: false,
       whatsappGroup: null,
+      contractStartDate: null,
       settings: { announcedMonthlyPublications: 8 },
     };
     const gaps = clientDossierGaps(sketch);
@@ -83,6 +85,7 @@ describe("la complétude d'une fiche client", () => {
       contactCount: 1,
       hasManager: false,
       whatsappGroup: null,
+      contractStartDate: null,
       settings: {
         clientType: "garage",
         activity: "Garage automobile",
@@ -178,6 +181,7 @@ describe("le guide de la fiche à compléter", () => {
     contactCount: 0,
     hasManager: false,
     whatsappGroup: null,
+    contractStartDate: null,
     settings: {},
   };
 
@@ -194,8 +198,18 @@ describe("le guide de la fiche à compléter", () => {
       expect(gap.section.length).toBeGreaterThan(2);
       expect(gap.why.length).toBeGreaterThan(20);
       expect(gap.example.length).toBeGreaterThan(5);
-      // Seule la prestation d'un client ponctuel n'a pas de champ modifiable.
-      expect(gap.field.startsWith("edit-")).toBe(true);
+      /*
+       * Deux manques seulement se corrigent ailleurs que sur cet écran : la
+       * prestation d'un client ponctuel, figée à la création, et la date de
+       * début de gestion, qui se saisit sur la ligne du client dans la liste.
+       * Ceux-là portent un champ vide — jamais un identifiant qui n'existe
+       * pas, car un bouton qui ne fait rien est pire que pas de bouton.
+       */
+      if (gap.key === "prestation" || gap.key === "date_debut") {
+        expect(gap.field).toBe("");
+      } else {
+        expect(gap.field.startsWith("edit-")).toBe(true);
+      }
     }
   });
 
@@ -214,5 +228,62 @@ describe("le guide de la fiche à compléter", () => {
   it("ne nomme jamais deux fois la même clé", () => {
     const keys = dossierGaps(empty).map((gap) => gap.key);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe("date de début de gestion", () => {
+  /*
+   * La règle est née d'un vrai trou : dix dossiers en gestion sans date de
+   * début, dont neuf actifs, réclamaient une fiche chaque semaine sans qu'un
+   * seul écran le signale.
+   */
+  it("réclame la date de début à un dossier de gestion qui n'en a pas", () => {
+    const gaps = clientDossierGaps(complete({ contractStartDate: null }));
+    expect(gaps).toEqual(["sa date de début de gestion"]);
+  });
+
+  it("ne la réclame plus dès qu'elle est posée", () => {
+    expect(clientDossierGaps(complete({ contractStartDate: "2027-01-01" }))).toEqual([]);
+    expect(clientDossierComplete(complete({ contractStartDate: "2027-01-01" }))).toBe(true);
+  });
+
+  it("refuse une date tronquée, qui ne situe rien", () => {
+    // « 2027-01 » passerait un test d'existence et échouerait à dater quoi que
+    // ce soit : la gestion commencerait un jour indéterminé de janvier.
+    expect(clientDossierGaps(complete({ contractStartDate: "2027-01" })))
+      .toEqual(["sa date de début de gestion"]);
+    expect(clientDossierGaps(complete({ contractStartDate: "   " })))
+      .toEqual(["sa date de début de gestion"]);
+  });
+
+  it("ne la réclame pas à une prestation ponctuelle", () => {
+    /*
+     * Un one-shot n'a pas de gestion : `clientLifecycle` le classe « prestation
+     * ponctuelle » sans jamais lire ses dates. La lui demander serait réclamer
+     * le début d'un abonnement qu'il n'a pas.
+     */
+    const oneShot = complete({
+      kind: "ponctuel",
+      contractStartDate: null,
+      settings: { clientType: "garage", activity: "Garage", city: "Toulouse", postalCode: "31000", prestationPonctuelle: "Shooting d'une demi-journée" },
+    });
+    expect(clientDossierGaps(oneShot)).not.toContain("sa date de début de gestion");
+  });
+
+  it("n'offre aucun bouton, parce que le champ n'est pas sur cet écran", () => {
+    /*
+     * La date se saisit sur la ligne du client dans la liste, pas dans l'écran
+     * de modification où le guide s'affiche. Un bouton y mènerait dans le vide.
+     */
+    const gap = dossierGaps(complete({ contractStartDate: null }))
+      .find((entry) => entry.key === "date_debut");
+    expect(gap?.field).toBe("");
+    expect(gap?.section).toBe("Liste des clients, ligne du client");
+  });
+
+  it("ne réclame pas de date de fin : une gestion sans terme est la normale", () => {
+    // Flamand et Temple Bar tournent sans date de fin. Les signaler aurait
+    // appris à fermer l'alerte.
+    expect(clientDossierGaps(complete({ contractStartDate: "2026-01-01" }))).toEqual([]);
   });
 });

@@ -43,6 +43,14 @@ export interface ClientDossierRow {
   hasManager: boolean;
   /** Nom du groupe WhatsApp, tel qu'il est rangé sur la fiche. */
   whatsappGroup: string | null;
+  /**
+   * Premier jour de la gestion, tel qu'il est rangé sur la fiche.
+   *
+   * Sans date de fin ici : une gestion sans terme est la normale, pas un
+   * manque. La réclamer apprendrait à fermer l'alerte sur les dossiers qui
+   * n'en ont légitimement pas.
+   */
+  contractStartDate: string | null;
   /** Réglages du client, déjà décodés depuis `notes`. */
   settings: ClientDossierSettings;
 }
@@ -144,7 +152,7 @@ export interface DossierGap {
 
 export type DossierGapKey =
   | "contact" | "logo" | "activite" | "ville" | "code_postal" | "typologie"
-  | "prestation" | "manager" | "clientele" | "ton" | "mots_cles" | "hashtags"
+  | "prestation" | "date_debut" | "manager" | "clientele" | "ton" | "mots_cles" | "hashtags"
   | "reseaux" | "jours" | "rythme" | "whatsapp";
 
 /**
@@ -209,6 +217,18 @@ const GAP_CATALOGUE: Readonly<Record<DossierGapKey, Omit<DossierGap, "key">>> = 
     section: "À la création du dossier (non modifiable ensuite)",
     why: "Sans prestation écrite, personne ne sait ce qui a été vendu ni quand le travail est fini.",
     example: "« Shooting photo d’une demi-journée, 25 photos retouchées livrées sous 10 jours »",
+  },
+  date_debut: {
+    label: "sa date de début de gestion",
+    /*
+     * Pas de bouton : ce champ ne vit pas sur l'écran de modification, mais
+     * sur la ligne du client dans la liste. Le guide affiche donc l'étape
+     * sans marche à suivre plutôt que de conduire à un champ absent.
+     */
+    field: "",
+    section: "Liste des clients, ligne du client",
+    why: "Sans elle, le dossier compte comme actif dès sa création : il réclame une fiche chaque semaine, et son budget ne se décompte sur aucune période.",
+    example: "Le premier jour du contrat, pas celui de la signature : un contrat signé le 18 décembre pour janvier commence le 1ᵉʳ janvier.",
   },
   manager: {
     label: "son community manager référent",
@@ -298,6 +318,12 @@ export function dossierGaps(row: ClientDossierRow): DossierGap[] {
     return keys.map(describeGap);
   }
 
+  /*
+   * La date de début avant le reste de la gestion, parce qu'elle commande le
+   * reste : tant qu'elle manque, `clientLifecycle` ne peut pas dire si la
+   * gestion a commencé, et le dossier tombe dans « actif » par défaut.
+   */
+  if (!filled(row.contractStartDate, 10)) keys.push("date_debut");
   if (!row.hasManager) keys.push("manager");
   if (!filled(settings.audience, 3)) keys.push("clientele");
   if (!filled(settings.tone)) keys.push("ton");

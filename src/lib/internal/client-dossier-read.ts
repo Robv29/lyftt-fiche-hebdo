@@ -30,7 +30,7 @@ export async function readIncompleteDossiers(): Promise<IncompleteDossier[]> {
 
   const { data, error } = await supabase
     .from("clients")
-    .select("id, name, client_kind, logo_url, whatsapp_group_name, notes, is_active, client_contacts(id), client_assignments(role)")
+    .select("id, name, client_kind, logo_url, whatsapp_group_name, notes, is_active, contract_start_date, client_contacts(id), client_assignments(role)")
     .eq("is_active", true)
     .order("name");
 
@@ -48,6 +48,7 @@ export async function readIncompleteDossiers(): Promise<IncompleteDossier[]> {
       contactCount: contacts.length,
       hasManager: assignments.some((entry) => entry?.role === "community_manager"),
       whatsappGroup: row.whatsapp_group_name ?? null,
+      contractStartDate: (row.contract_start_date as string | null) ?? null,
       settings: parseDossierSettings(row.notes ?? null),
     };
     const gaps = clientDossierGaps(dossier);

@@ -28,7 +28,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const profile = await getCurrentProfile();
   const supabase = await createSupabaseServerClient();
   const [{ data: client }, { data: managers }] = await Promise.all([
-    supabase.from("clients").select(`id, name, client_kind, logo_url, notes, timezone, is_active, approval_policy, tacit_approval_notice, validation_deadline_weekday, validation_deadline_time, reminders_enabled, reminder_channel_email, reminder_channel_whatsapp, whatsapp_group_name, post_signature, client_contacts ( id, first_name, last_name, email, phone, role_label, is_primary ), client_assignments ( role, profiles ( id, full_name ) ), weekly_sheets ( id, iso_week, iso_year, status, period_start, weekly_sheet_items ( id, publication_type, format, hashtags ) )`).eq("id",id).maybeSingle(),
+    supabase.from("clients").select(`id, name, client_kind, logo_url, notes, timezone, is_active, contract_start_date, approval_policy, tacit_approval_notice, validation_deadline_weekday, validation_deadline_time, reminders_enabled, reminder_channel_email, reminder_channel_whatsapp, whatsapp_group_name, post_signature, client_contacts ( id, first_name, last_name, email, phone, role_label, is_primary ), client_assignments ( role, profiles ( id, full_name ) ), weekly_sheets ( id, iso_week, iso_year, status, period_start, weekly_sheet_items ( id, publication_type, format, hashtags ) )`).eq("id",id).maybeSingle(),
     supabase.from("profiles").select("id, full_name").in("role", ["community_manager", "super_admin", "production_manager"]).eq("is_active", true).order("full_name"),
   ]);
   if (!client) notFound();
@@ -48,6 +48,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
     contactCount: contacts?.length ?? 0,
     hasManager: assignments.some((assignment) => assignment.role === "community_manager"),
     whatsappGroup: client.whatsapp_group_name ?? null,
+    contractStartDate: (client.contract_start_date as string | null) ?? null,
     settings: parseDossierSettings(typeof client.notes === "string" ? client.notes : null),
   });
   const primaryContact = contacts.find((contact)=>contact.is_primary) ?? contacts[0];
