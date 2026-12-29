@@ -26,6 +26,7 @@ export type PlanningEntry =
       buckets: Record<ContentBucket, BucketStatus>;
       /** Sujet de la semaine, modifiable sur place. */
       topic: string | null;
+      how: string | null;
       /** Le sujet est-il encore modifiable, et faut-il rappeler qu'il reste interne ? */
       topicState: SheetTopicEditState;
     }
@@ -219,6 +220,7 @@ export function PlanningSheetList({
                 <SheetTopic
                   sheetId={entry.id}
                   initialTopic={entry.topic}
+                  initialHow={entry.how}
                   state={entry.topicState}
                   // Alerte seulement s'il reste du travail : une fiche validée et complète n'a plus de consigne à réclamer.
                   alertWhenEmpty={topicAlert && !entry.validated && entry.percentage < 100}

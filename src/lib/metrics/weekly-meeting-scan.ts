@@ -69,6 +69,10 @@ export interface MeetingSubject {
    * pas encore. `meetingTopicState` tranche entre les deux.
    */
   meetingTopic: string | null;
+  /** Comment réaliser le sujet, écrit sur la fiche. Même préséance que `topic`. */
+  how: string | null;
+  /** Comment le réaliser, gardé sur la réunion tant que la fiche n'existe pas. */
+  meetingHow: string | null;
   /** Formats attendus, lus par le rythme vendu. */
   formats: MediaFormat[];
   formatLabels: string[];
@@ -189,7 +193,7 @@ export async function scanWeeklyMeeting(
       .eq("status", "a_faire")),
     unwrap(supabase
       .from("weekly_sheets")
-      .select("id, client_id, status, topic")
+      .select("id, client_id, status, topic, topic_how")
       .eq("iso_year", prepared.isoYear)
       .eq("iso_week", prepared.isoWeek)),
     /*
@@ -234,7 +238,7 @@ export async function scanWeeklyMeeting(
     meetingId
       ? unwrap(supabase
           .from("weekly_meeting_topics")
-          .select("client_id, topic")
+          .select("client_id, topic, topic_how")
           .eq("meeting_id", meetingId))
           /*
            * Seule lecture rattrapée de ce scan, et pour une raison précise :
@@ -512,8 +516,16 @@ export async function scanWeeklyMeeting(
     wishesByClient.set(key, list);
   }
 
+  /*
+   * Le sujet et sa consigne de réalisation dans la même entrée : ils voyagent
+   * ensemble et se reportent ensemble. Deux tables de correspondance auraient
+   * permis d'en oublier une.
+   */
   const meetingTopicByClient = new Map(
-    topicRows.map((row) => [row.client_id as string, (row.topic as string | null) ?? null]),
+    topicRows.map((row) => [row.client_id as string, {
+      topic: (row.topic as string | null) ?? null,
+      how: (row.topic_how as string | null) ?? null,
+    }]),
   );
 
   const subjects: MeetingSubject[] = clients.flatMap((client) => {
@@ -526,7 +538,9 @@ export async function scanWeeklyMeeting(
       sheetId: toCreate.has(client.id) ? null : ((sheet?.id as string | undefined) ?? null),
       sheetStatus: (sheet?.status as SheetStatus | undefined) ?? null,
       topic: (sheet?.topic as string | null | undefined) ?? null,
-      meetingTopic: meetingTopicByClient.get(client.id) ?? null,
+      meetingTopic: meetingTopicByClient.get(client.id)?.topic ?? null,
+      how: (sheet?.topic_how as string | null | undefined) ?? null,
+      meetingHow: meetingTopicByClient.get(client.id)?.how ?? null,
       formats: expectation.formats,
       formatLabels: expectation.formats.map((format) => MEDIA_FORMAT_LABELS[format]),
       wishes: wishesByClient.get(client.id) ?? [],

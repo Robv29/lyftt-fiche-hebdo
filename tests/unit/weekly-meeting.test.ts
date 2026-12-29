@@ -888,17 +888,114 @@ describe("meetingCounts : un seul calcul pour trois lecteurs", () => {
   it("tient le sujet de la fiche comme celui de la réunion", () => {
     /*
      * Les deux destinations valent : la fiche quand elle existe, la réunion
-     * sinon. N'en compter qu'une aurait réclamé un sujet déjà écrit.
+     * sinon. N'en compter qu'une aurait réclamé un sujet déjà écrit. La
+     * consigne de réalisation suit la même préséance, parce qu'elles voyagent
+     * ensemble.
      */
     const counts = meetingCounts({
       reviews: [],
       subjects: [
-        { topic: "Les huîtres de Noël", meetingTopic: null },
-        { topic: null, meetingTopic: "La galette" },
-        { topic: "   ", meetingTopic: "  " },
-        { topic: null, meetingTopic: null },
+        { topic: "Les huîtres de Noël", meetingTopic: null, how: "Plan large du banc", meetingHow: null },
+        { topic: null, meetingTopic: "La galette", how: null, meetingHow: "Gros plan sur la fève" },
+        { topic: "   ", meetingTopic: "  ", how: " ", meetingHow: null },
+        { topic: null, meetingTopic: null, how: null, meetingHow: null },
       ],
     });
     expect(counts.topics).toEqual({ done: 2, total: 4 });
+  });
+
+  it("ne compte pas un sujet qui ne dit pas comment le faire", () => {
+    /*
+     * La demande, mot pour mot : « il faut que théo explique plus comment
+     * faire ». Un titre seul laissait le graphiste et le vidéaste inventer
+     * l'angle, les plans et le ton — et ils inventaient autre chose que ce qui
+     * avait été dit à voix haute.
+     */
+    const counts = meetingCounts({
+      reviews: [],
+      subjects: [
+        { topic: "La carte d’hiver", meetingTopic: null, how: null, meetingHow: null },
+        { topic: "La terrasse chauffée", meetingTopic: null, how: "Fin de journée, lumière chaude", meetingHow: null },
+      ],
+    });
+    expect(counts.topics).toEqual({ done: 1, total: 2 });
+  });
+
+  it("croise les deux destinations : sujet sur la fiche, consigne sur la réunion", () => {
+    /*
+     * Le cas qui arrive quand la fiche a été créée entre-temps : le sujet est
+     * passé sur la fiche, la consigne dictée avant est restée sur la réunion.
+     * Compter ce croisement comme un manque aurait fait réécrire une consigne
+     * déjà écrite.
+     */
+    const counts = meetingCounts({
+      reviews: [],
+      subjects: [{ topic: "Le menu de janvier", meetingTopic: null, how: null, meetingHow: "Plans serrés sur les plats" }],
+    });
+    expect(counts.topics).toEqual({ done: 1, total: 1 });
+  });
+});
+
+describe("la consigne de réalisation suit son sujet", () => {
+  it("garde les deux sur la réunion tant que la fiche n'existe pas", () => {
+    const state = meetingTopicState({
+      sheetExists: false,
+      sheetTopic: null,
+      sheetHow: null,
+      sheetEditable: false,
+      meetingTopic: "La carte d’hiver",
+      meetingHow: "Plan large de la salle, puis gros plan sur l’assiette.",
+    });
+    expect(state.authority).toBe("meeting");
+    expect(state.value).toBe("La carte d’hiver");
+    expect(state.how).toBe("Plan large de la salle, puis gros plan sur l’assiette.");
+    expect(state.carriedOver).toBe(true);
+  });
+
+  it("fait foi par la fiche dès qu'elle existe, pour les deux à la fois", () => {
+    /*
+     * La même autorité pour les deux textes : c'est ce qui empêche un sujet de
+     * vivre sur la fiche pendant que sa consigne serait restée sur la réunion.
+     */
+    const state = meetingTopicState({
+      sheetExists: true,
+      sheetTopic: "Le menu de janvier",
+      sheetHow: "Lumière du matin.",
+      sheetEditable: true,
+      meetingTopic: "La carte d’hiver",
+      meetingHow: "Lumière du soir.",
+    });
+    expect(state.authority).toBe("sheet");
+    expect(state.value).toBe("Le menu de janvier");
+    expect(state.how).toBe("Lumière du matin.");
+    expect(state.superseded).toBe("La carte d’hiver");
+  });
+
+  it("préremplit la consigne de la réunion quand la fiche n'en porte aucune", () => {
+    // On ne retape pas ce qui a été dicté la semaine d'avant.
+    const state = meetingTopicState({
+      sheetExists: true,
+      sheetTopic: null,
+      sheetHow: null,
+      sheetEditable: true,
+      meetingTopic: "La carte d’hiver",
+      meetingHow: "Plans serrés.",
+    });
+    expect(state.value).toBe("La carte d’hiver");
+    expect(state.how).toBe("Plans serrés.");
+  });
+
+  it("reste vide sans rien casser quand personne n'a écrit de consigne", () => {
+    /*
+     * Les sujets écrits avant ce lot n'en portent pas : l'ancien appel, sans
+     * les deux nouveaux arguments, doit continuer de répondre.
+     */
+    const state = meetingTopicState({
+      sheetExists: true,
+      sheetTopic: "Un sujet d’avant",
+      sheetEditable: true,
+      meetingTopic: null,
+    });
+    expect(state.how).toBe("");
   });
 });

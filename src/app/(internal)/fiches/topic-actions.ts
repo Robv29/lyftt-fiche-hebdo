@@ -17,6 +17,12 @@ export interface TopicActionResult { ok: boolean; message?: string }
 const schema = z.object({
   sheetId: z.string().uuid(),
   topic: z.string().trim().max(300, "Sujet trop long (300 caractères maximum)."),
+  /*
+   * Plus long que le sujet, et délibérément : le sujet tient en un titre, la
+   * consigne de réalisation décrit l'angle, les plans et le ton. La borner à
+   * 300 aurait fait écrire des télégrammes à la place d'un brief.
+   */
+  how: z.string().trim().max(1200, "Consigne trop longue (1200 caractères maximum).").optional(),
 });
 
 /**
@@ -30,11 +36,15 @@ const schema = z.object({
  * gèle, et le client ne le voit nulle part. Seule la fin de parcours ferme la
  * porte, comme pour le contenu.
  */
-export async function setSheetTopic(sheetId: string, topic: string): Promise<TopicActionResult> {
+export async function setSheetTopic(
+  sheetId: string,
+  topic: string,
+  how?: string,
+): Promise<TopicActionResult> {
   const profile = await requireEditorialProfile();
   if (!profile) return { ok: false, message: "Action non autorisée." };
 
-  const parsed = schema.safeParse({ sheetId, topic });
+  const parsed = schema.safeParse({ sheetId, topic, how });
   if (!parsed.success) {
     return { ok: false, message: parsed.error.issues[0]?.message ?? "Sujet invalide." };
   }
@@ -59,9 +69,28 @@ export async function setSheetTopic(sheetId: string, topic: string): Promise<Top
   }
 
   const cleaned = sanitizeText(parsed.data.topic, 300).trim();
+
+  /*
+   * La consigne n'est touchée que si l'appelant en apporte une, et c'est une
+   * protection, pas une subtilité.
+   *
+   * Deux écrans écrivent par ici. La réunion envoie les deux textes d'un seul
+   * geste. Le champ du planning et celui de la fiche (`SheetTopic`) n'envoient
+   * que le sujet : s'ils avaient écrit `topic_how: null` au passage, corriger
+   * un titre le mercredi aurait effacé sans un mot la consigne dictée le lundi
+   * — et personne ne l'aurait su avant le tournage.
+   *
+   * `how` vaut `undefined` quand l'appelant n'en parle pas, et la chaîne vide
+   * quand il efface volontairement : les deux ne se confondent pas.
+   */
+  const update: { topic: string | null; topic_how?: string | null } = { topic: cleaned || null };
+  if (parsed.data.how !== undefined) {
+    update.topic_how = sanitizeText(parsed.data.how, 1200).trim() || null;
+  }
+
   const { error } = await createSupabaseAdminClient()
     .from("weekly_sheets")
-    .update({ topic: cleaned || null })
+    .update(update)
     .eq("id", parsed.data.sheetId);
 
   if (error) return { ok: false, message: `Enregistrement impossible : ${error.message}` };

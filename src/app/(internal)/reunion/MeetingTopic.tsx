@@ -40,8 +40,10 @@ export function MeetingTopic({
   isoWeek,
   sheetId,
   sheetTopic,
+  sheetHow,
   sheetEditable,
   meetingTopic,
+  meetingHow,
   readOnly = false,
   large = false,
 }: {
@@ -52,9 +54,11 @@ export function MeetingTopic({
   /** Nul quand la fiche de la semaine préparée reste à créer. */
   sheetId: string | null;
   sheetTopic: string | null;
+  sheetHow: string | null;
   /** `canEditSheetTopic` sur le statut de la fiche. */
   sheetEditable: boolean;
   meetingTopic: string | null;
+  meetingHow: string | null;
   readOnly?: boolean;
   /** Seul dossier à l'écran : le champ se remplit à voix haute, de loin. */
   large?: boolean;
@@ -63,12 +67,20 @@ export function MeetingTopic({
   const state = meetingTopicState({
     sheetExists: Boolean(sheetId),
     sheetTopic,
+    sheetHow,
     sheetEditable,
     meetingTopic,
+    meetingHow,
   });
 
   const [topic, setTopic] = useState(state.value);
-  const saved = useRef(state.value);
+  const [how, setHow] = useState(state.how);
+  /*
+   * Les deux textes dans une seule référence : ils s'enregistrent du même
+   * geste, donc ils se comparent du même geste. Deux références séparées
+   * auraient fait repartir une écriture alors que l'autre seule avait changé.
+   */
+  const saved = useRef({ topic: state.value, how: state.how });
   const [feedback, setFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -76,7 +88,8 @@ export function MeetingTopic({
 
   const save = () => {
     const next = topic.trim();
-    if (next === saved.current.trim()) return;
+    const nextHow = how.trim();
+    if (next === saved.current.topic.trim() && nextHow === saved.current.how.trim()) return;
     startTransition(async () => {
       /*
        * L'action dépend de qui fait foi, et de rien d'autre : la fiche par
@@ -84,13 +97,24 @@ export function MeetingTopic({
        * décide — elles écrivent là où la règle les envoie.
        */
       const result = state.authority === "sheet" && sheetId
-        ? await setSheetTopic(sheetId, next)
-        : await setMeetingTopic({ meetingId, clientId, topic: next });
+        ? await setSheetTopic(sheetId, next, nextHow)
+        : await setMeetingTopic({ meetingId, clientId, topic: next, how: nextHow });
 
       if (result.ok) {
-        saved.current = next;
-        live?.reportTopic(clientId, next.length > 0);
-        setFeedback({ ok: true, message: next ? "Enregistré." : "Effacé." });
+        saved.current = { topic: next, how: nextHow };
+        /*
+         * Le sujet ne compte comme fait que s'il dit aussi comment le faire :
+         * c'est la règle de `meetingCounts`, et la barre du bas doit dire la
+         * même chose qu'elle, sinon l'animateur croit l'étape finie et la
+         * clôture la refuse.
+         */
+        live?.reportTopic(clientId, next.length > 0 && nextHow.length > 0);
+        setFeedback({
+          ok: true,
+          message: next
+            ? (nextHow ? "Enregistré." : "Sujet enregistré — il manque le comment.")
+            : "Effacé.",
+        });
       } else {
         const message = result.message ?? "Enregistrement impossible.";
         setFeedback({ ok: false, message });
@@ -108,23 +132,38 @@ export function MeetingTopic({
         <p className={`mt-1 whitespace-pre-wrap leading-relaxed text-ink-soft ${large ? "text-lg" : "text-sm"}`}>
           {state.value || "Aucun sujet noté."}
         </p>
+        {state.how && (
+          <>
+            <p className="eyebrow mt-2">Comment faire</p>
+            <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-ink-soft">{state.how}</p>
+          </>
+        )}
         {state.notice && <p className="mt-1 text-xs text-ink-faint">{state.notice}</p>}
       </div>
     );
   }
 
-  const empty = saved.current.trim().length === 0;
-  const style = SIGNAL_SCALE[empty ? "watch" : "ok"];
+  /*
+   * Incomplet tant que l'un des deux manque : un titre sans consigne laissait
+   * le graphiste et le vidéaste inventer l'angle, les plans et le ton. La
+   * pastille dit donc « il manque le comment » plutôt que de passer au vert
+   * sur la moitié du travail.
+   */
+  const noTopic = saved.current.topic.trim().length === 0;
+  const noHow = saved.current.how.trim().length === 0;
+  const style = SIGNAL_SCALE[noTopic || noHow ? "watch" : "ok"];
 
   return (
-    <div className={`rounded-xl border px-3 py-2.5 ${empty ? style.panel : "border-line bg-canvas"}`}>
+    <div className={`rounded-xl border px-3 py-2.5 ${noTopic || noHow ? style.panel : "border-line bg-canvas"}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <label className="eyebrow" htmlFor={`sujet-${clientId}`}>
           Sujet · semaine {isoWeek}
         </label>
         <span className={`badge gap-1 ${style.badge}`}>
           <Icon name={style.icon} className="h-3 w-3"/>
-          {state.authority === "meeting" ? "gardé sur la réunion" : "écrit sur la fiche"}
+          {noTopic || noHow
+            ? (noTopic ? "sujet à écrire" : "il manque le comment")
+            : state.authority === "meeting" ? "gardé sur la réunion" : "écrit sur la fiche"}
         </span>
       </div>
       <textarea
@@ -135,6 +174,24 @@ export function MeetingTopic({
         placeholder="Ce qu’on raconte cette semaine. Ex. lancement de la carte d’hiver, mise en avant de la terrasse chauffée."
         value={topic}
         onChange={(event) => setTopic(event.target.value)}
+        onBlur={save}
+      />
+      {/*
+        * Comment le faire, sous le sujet et jamais ailleurs : c'est la même
+        * consigne en deux temps — quoi publier, puis comment le tourner. Les
+        * séparer dans deux panneaux aurait fait remplir l'un sans l'autre.
+        */}
+      <label className="eyebrow mt-2.5 block" htmlFor={`comment-${clientId}`}>
+        Comment faire
+      </label>
+      <textarea
+        id={`comment-${clientId}`}
+        rows={large ? 4 : 3}
+        maxLength={1200}
+        className={`field mt-1 bg-white ${large ? "text-base" : "text-sm"}`}
+        placeholder="L’angle, les plans, le ton. Ex. plan large de la terrasse à la tombée du jour, puis gros plan sur la coupe ; voix off courte, ton chaleureux ; finir sur le logo."
+        value={how}
+        onChange={(event) => setHow(event.target.value)}
         onBlur={save}
       />
       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">

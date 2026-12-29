@@ -33,6 +33,8 @@ interface PlanningTicket {
 interface PlanningSheet {
   id: string;
   topic: string | null;
+  /** Comment le réaliser, dit en réunion. Affiché sur la carte, jamais modifié ici. */
+  topic_how: string | null;
   iso_year: number;
   iso_week: number;
   period_start: string;
@@ -100,6 +102,7 @@ function sheetEntry(sheet: PlanningSheet): PlanningEntry {
      */
     buckets: contentBucketStatuses(completionItems(sheet), completionOptions(sheet)),
     topic: sheet.topic,
+    how: sheet.topic_how,
     topicState: sheetTopicEditState(sheet.status as SheetStatus),
   };
 }
@@ -114,7 +117,7 @@ export default async function SheetsPage({ searchParams }: { searchParams: Promi
   const [{ data: rawSheets }, { data: clients }] = await Promise.all([
     supabase
       .from("weekly_sheets")
-      .select(`id, iso_year, iso_week, period_start, period_end, status, topic,
+      .select(`id, iso_year, iso_week, period_start, period_end, status, topic, topic_how,
         clients ( id, name, post_signature ),
         weekly_sheet_items ( caption, hashtags, format, media_asset_id, media_external_url, is_cancelled ),
         client_tickets ( priority, status )`)

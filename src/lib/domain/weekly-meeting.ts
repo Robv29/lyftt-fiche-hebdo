@@ -342,9 +342,11 @@ export const MEETING_STEPS: readonly MeetingStepDeclaration[] = [
     key: "sujets",
     position: 2,
     label: "Les sujets de la semaine",
-    purpose: "Ce qu’on raconte pour chaque client dont la fiche se prépare cette semaine.",
+    purpose: "Ce qu’on raconte pour chaque client dont la fiche se prépare cette semaine, et comment on le réalise.",
     says: [
       "Client par client, le sujet de la semaine préparée — il s’écrit ici, sans quitter la réunion, et c’est la consigne que la production lira.",
+      "Puis comment le réaliser : l’angle, les plans, le ton. Un titre seul laisse le graphiste et le vidéaste inventer le reste — et ils inventeront autre chose que ce qui a été dit à voix haute.",
+      "Les deux sont dus : un sujet sans son « comment faire » ne compte pas comme écrit, et retient la clôture.",
       "Quand la fiche de la semaine existe, le sujet va dessus. Quand elle reste à créer, il est gardé sur la réunion et reporté sur la fiche à sa création.",
       "Les envies déposées par les clients sur leur lien de validation : elles existent pour ce moment-là.",
       "Un client dont le rythme vendu ne prévoit rien cette semaine n’est pas dans la liste.",
@@ -697,7 +699,12 @@ export interface MeetingClosingInput {
  */
 export function meetingCounts(input: {
   reviews: readonly { verdict: MeetingVerdict | null }[];
-  subjects: readonly { topic: string | null; meetingTopic: string | null }[];
+  subjects: readonly {
+    topic: string | null;
+    meetingTopic: string | null;
+    how?: string | null;
+    meetingHow?: string | null;
+  }[];
 }): { verdicts: { done: number; total: number }; topics: { done: number; total: number } } {
   return {
     verdicts: {
@@ -705,9 +712,18 @@ export function meetingCounts(input: {
       total: input.reviews.length,
     },
     topics: {
-      // Le sujet qui compte est celui qui fait foi : la fiche, sinon la réunion.
+      /*
+       * Un sujet ne compte que s'il dit aussi **comment le faire**.
+       *
+       * C'est la demande, et elle change le sens de l'étape : un titre seul
+       * laissait le graphiste et le vidéaste inventer l'angle, les plans et le
+       * ton. Le sujet qui fait foi reste celui de la fiche, sinon celui de la
+       * réunion — la consigne suit la même préséance, parce qu'elles voyagent
+       * ensemble.
+       */
       done: input.subjects.filter((subject) =>
-        Boolean(subject.topic?.trim() || subject.meetingTopic?.trim())).length,
+        Boolean(subject.topic?.trim() || subject.meetingTopic?.trim())
+        && Boolean(subject.how?.trim() || subject.meetingHow?.trim())).length,
       total: input.subjects.length,
     },
   };
@@ -1010,8 +1026,18 @@ export type MeetingTopicAuthority = "sheet" | "meeting" | "closed";
 export interface MeetingTopicState {
   /** Qui fait foi, donc où l'écriture part. */
   authority: MeetingTopicAuthority;
-  /** Ce que vaut la consigne aujourd'hui. Vide quand rien n'est écrit. */
+  /** Ce que vaut le sujet aujourd'hui. Vide quand rien n'est écrit. */
   value: string;
+  /**
+   * Comment le réaliser, aujourd'hui. Vide quand rien n'est écrit.
+   *
+   * Sous la **même autorité** que le sujet, et jamais sous une autre : les
+   * deux textes voyagent ensemble, s'enregistrent du même geste et se
+   * reportent sur la fiche ensemble. Une autorité par champ aurait permis au
+   * sujet de vivre sur la fiche pendant que sa consigne serait restée sur la
+   * réunion — deux moitiés de consigne à deux endroits, et aucune complète.
+   */
+  how: string;
   /** Le sujet sera-t-il reporté sur la fiche à sa création ? */
   carriedOver: boolean;
   /** Vrai quand le champ ne s'écrit plus. */
@@ -1030,18 +1056,23 @@ export function meetingTopicState(input: {
   /** La fiche de la semaine préparée existe-t-elle ? */
   sheetExists: boolean;
   sheetTopic: string | null;
+  sheetHow?: string | null;
   /** `canEditSheetTopic` sur son statut. Sans fiche, sans objet. */
   sheetEditable: boolean;
   /** La consigne gardée sur la réunion. */
   meetingTopic: string | null;
+  meetingHow?: string | null;
 }): MeetingTopicState {
   const sheetTopic = (input.sheetTopic ?? "").trim();
   const meetingTopic = (input.meetingTopic ?? "").trim();
+  const sheetHow = (input.sheetHow ?? "").trim();
+  const meetingHow = (input.meetingHow ?? "").trim();
 
   if (!input.sheetExists) {
     return {
       authority: "meeting",
       value: meetingTopic,
+      how: meetingHow,
       carriedOver: true,
       readOnly: false,
       superseded: null,
@@ -1053,6 +1084,7 @@ export function meetingTopicState(input: {
     return {
       authority: "closed",
       value: sheetTopic || meetingTopic,
+      how: sheetHow || meetingHow,
       carriedOver: false,
       readOnly: true,
       superseded: sheetTopic && meetingTopic && sheetTopic !== meetingTopic ? meetingTopic : null,
@@ -1064,6 +1096,7 @@ export function meetingTopicState(input: {
     authority: "sheet",
     // Préremplissage, pas concurrence : ce qui s'enregistre part sur la fiche.
     value: sheetTopic || meetingTopic,
+    how: sheetHow || meetingHow,
     carriedOver: false,
     readOnly: false,
     superseded: sheetTopic && meetingTopic && sheetTopic !== meetingTopic ? meetingTopic : null,

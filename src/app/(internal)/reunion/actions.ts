@@ -169,6 +169,7 @@ const meetingTopicSchema = z.object({
   meetingId: uuid,
   clientId: uuid,
   topic: z.string().trim().max(300, "Sujet trop long (300 caractères maximum).").optional(),
+  how: z.string().trim().max(1200, "Consigne trop longue (1200 caractères maximum).").optional(),
 });
 
 /**
@@ -189,6 +190,7 @@ export async function setMeetingTopic(input: {
   meetingId: string;
   clientId: string;
   topic?: string;
+  how?: string;
 }): Promise<MeetingActionResult> {
   const profile = await requireEditorialProfile();
   if (!profile) return { ok: false, message: "Action non autorisée." };
@@ -200,8 +202,15 @@ export async function setMeetingTopic(input: {
 
   const supabase = await createSupabaseServerClient();
   const topic = sanitizeText(parsed.data.topic ?? "", 300).trim();
+  const how = sanitizeText(parsed.data.how ?? "", 1200).trim();
 
-  if (!topic) {
+  /*
+   * La ligne ne s'efface que si les deux sont vides. Une consigne de
+   * réalisation sans son sujet n'a pas de sens — mais effacer la ligne parce
+   * que le sujet vient d'être vidé emporterait la consigne avec lui, sans
+   * prévenir.
+   */
+  if (!topic && !how) {
     const { error } = await supabase
       .from("weekly_meeting_topics")
       .delete()
@@ -219,6 +228,7 @@ export async function setMeetingTopic(input: {
         meeting_id: parsed.data.meetingId,
         client_id: parsed.data.clientId,
         topic,
+        topic_how: how || null,
         updated_by: profile.id,
       },
       { onConflict: "meeting_id,client_id" },
@@ -228,7 +238,12 @@ export async function setMeetingTopic(input: {
 
   await markInProgress(parsed.data.meetingId);
   revalidateMeeting();
-  return { ok: true, message: "Sujet enregistré — il sera reporté sur la fiche à sa création." };
+  return {
+    ok: true,
+    message: how
+      ? "Enregistré — sujet et consigne seront reportés sur la fiche à sa création."
+      : "Sujet enregistré. Il reste à dire comment le réaliser.",
+  };
 }
 
 const actionSchema = z.object({

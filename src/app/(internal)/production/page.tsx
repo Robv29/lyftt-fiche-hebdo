@@ -95,7 +95,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
       .order("name"),
     supabase
       .from("weekly_sheets")
-      .select(`id, topic, status, visuals_validated_at, visuals_validated_by_name,
+      .select(`id, topic, topic_how, status, visuals_validated_at, visuals_validated_by_name,
         clients ( id, name, post_signature ),
         weekly_sheet_items ( caption, hashtags, format, media_asset_id, media_external_url, is_cancelled )`)
       .eq("period_start", weekRange.currentStart),
@@ -323,6 +323,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
   interface OverviewSheetRow {
     id: string;
     topic: string | null;
+    topic_how: string | null;
     status: string;
     visuals_validated_at: string | null;
     visuals_validated_by_name: string | null;
@@ -363,7 +364,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
           }),
         ) as Record<ContentBucket, BucketProgress>;
         return {
-          clientId: client.id, clientName: client.name, hasSheet: false, topic: null, done: false,
+          clientId: client.id, clientName: client.name, hasSheet: false, topic: null, how: null, done: false,
           offWeek: expectation?.kind === "off_week",
           href: `/fiches/nouvelle?client=${client.id}&isoYear=${currentIso.year}&isoWeek=${currentIso.week}`,
           progress,
@@ -395,6 +396,12 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
         hasSheet: true,
         offWeek: false,
         topic: sheet.topic,
+        /*
+         * La consigne de réalisation suit son sujet jusqu'ici : c'est le seul
+         * écran que le graphiste et le vidéaste ouvrent avant de produire. Dite
+         * en réunion et rangée en base, elle ne leur serait jamais parvenue.
+         */
+        how: sheet.topic_how,
         // Fait : tout est là, et les visuels ont été regardés — quand il y en a.
         done: sheetCompletion(items, completion).percentage === 100 && visualsState !== "to_validate",
         href: `/fiches/${sheet.id}`,

@@ -26,11 +26,21 @@ import { setSheetTopic } from "./topic-actions";
 export function SheetTopic({
   sheetId,
   initialTopic,
+  initialHow,
   state,
   alertWhenEmpty = true,
 }: {
   sheetId: string;
   initialTopic: string | null;
+  /**
+   * Comment réaliser le sujet, dit en réunion. Affiché, jamais modifié ici.
+   *
+   * Il s'écrit à la réunion du lundi, devant l'équipe, et c'est là qu'il a du
+   * sens : un second champ libre ici aurait permis d'écrire une consigne que
+   * personne n'a entendue. Le montrer, en revanche, est tout le but — sans
+   * cela, elle resterait en base et le tournage se ferait sans elle.
+   */
+  initialHow?: string | null;
   state: SheetTopicEditState;
   alertWhenEmpty?: boolean;
 }) {
@@ -89,6 +99,22 @@ export function SheetTopic({
               <p className="mt-1 text-xs text-ink-faint">Aucun sujet noté.</p>
             ) : (
               <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-ink-soft">{saved}</p>
+            )}
+            {/*
+              * Comment le réaliser, sous le sujet : l'angle, les plans, le ton,
+              * dits à la réunion du lundi. C'est ce que la personne qui produit
+              * lit avant de produire ; rangée en base sans être montrée ici,
+              * cette consigne n'aurait servi à rien.
+              */}
+            {initialHow?.trim() && (
+              <div className="mt-2 border-t border-line pt-2">
+                <p className="text-[10px] font-semibold uppercase tracking-[.12em] text-ink-faint">
+                  Comment faire
+                </p>
+                <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-ink-soft">
+                  {initialHow.trim()}
+                </p>
+              </div>
             )}
             {locked && (
               <p className="mt-1 text-[11px] text-ink-faint">

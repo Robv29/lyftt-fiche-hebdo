@@ -39,7 +39,7 @@ export default async function SheetDetailPage({
   const { data: sheet } = await supabase
     .from("weekly_sheets")
     .select(
-      `id, iso_year, iso_week, period_start, period_end, status, topic, validation_deadline_at,
+      `id, iso_year, iso_week, period_start, period_end, status, topic, topic_how, validation_deadline_at,
        sent_to_client_at, first_viewed_at, current_version_id,
        clients ( id, name, logo_url, timezone, approval_policy, post_signature ),
        profiles:community_manager_id ( full_name ),
@@ -280,6 +280,7 @@ export default async function SheetDetailPage({
           <SheetTopic
             sheetId={sheet.id}
             initialTopic={sheet.topic}
+            initialHow={sheet.topic_how}
             state={sheetTopicEditState(sheet.status)}
             alertWhenEmpty={bucket !== "past" && !isClientValidated(sheet.status) && preparation.percentage < 100}
           />

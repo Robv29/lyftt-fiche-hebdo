@@ -131,6 +131,7 @@ export async function createSheet(formData: FormData): Promise<SheetActionResult
    * est exactement l'état d'avant ce lot.
    */
   let carriedTopic: string | null = null;
+  let carriedHow: string | null = null;
   if (!input.topic?.trim()) {
     try {
       const meetingWeek = meetingWeekPreparing(monday.toISOString().slice(0, 10));
@@ -143,12 +144,18 @@ export async function createSheet(formData: FormData): Promise<SheetActionResult
       if (meeting?.id) {
         const { data: dictated } = await admin
           .from("weekly_meeting_topics")
-          .select("topic")
+          .select("topic, topic_how")
           .eq("meeting_id", meeting.id as string)
           .eq("client_id", input.clientId)
           .maybeSingle();
         const topic = (dictated?.topic as string | null | undefined)?.trim() ?? "";
         if (topic) carriedTopic = sanitizeText(topic, 300);
+        /*
+         * La consigne suit son sujet, et seulement avec lui : reportée seule,
+         * elle dirait comment réaliser quelque chose que la fiche ne nomme pas.
+         */
+        const how = (dictated?.topic_how as string | null | undefined)?.trim() ?? "";
+        if (topic && how) carriedHow = sanitizeText(how, 1200);
       }
     } catch (error) {
       console.error("[fiche] report du sujet de réunion impossible", error);
@@ -180,6 +187,8 @@ export async function createSheet(formData: FormData): Promise<SheetActionResult
       period_end: sunday.toISOString().slice(0, 10),
       networks: input.networks,
       topic: input.topic?.trim() ? sanitizeText(input.topic, 300) : carriedTopic,
+      // La consigne ne se reporte qu'avec le sujet qu'elle accompagne.
+      topic_how: input.topic?.trim() ? null : carriedHow,
       status: "draft",
       community_manager_id: profile.id,
       created_by: profile.id,
@@ -258,7 +267,11 @@ export async function createSheet(formData: FormData): Promise<SheetActionResult
   revalidatePath("/reunion");
   return {
     ok: true,
-    message: carriedTopic ? "Fiche créée, sujet de la réunion reporté." : "Fiche créée.",
+    message: carriedTopic
+      ? (carriedHow
+        ? "Fiche créée, sujet et consigne de la réunion reportés."
+        : "Fiche créée, sujet de la réunion reporté.")
+      : "Fiche créée.",
     sheetId: sheet.id,
   };
 }

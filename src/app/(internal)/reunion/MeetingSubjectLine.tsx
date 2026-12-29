@@ -63,8 +63,10 @@ export function MeetingSubjectLine({
           isoWeek={isoWeek}
           sheetId={subject.sheetId}
           sheetTopic={subject.topic}
+          sheetHow={subject.how}
           sheetEditable={canEditSheetTopic(subject.sheetStatus ?? "draft")}
           meetingTopic={subject.meetingTopic}
+          meetingHow={subject.meetingHow}
           readOnly={readOnly}
           large={large}
         />

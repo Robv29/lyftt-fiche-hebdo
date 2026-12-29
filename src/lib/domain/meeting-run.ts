@@ -149,7 +149,7 @@ export const MEETING_RUN_STAGES: readonly MeetingRunStageDeclaration[] = [
     key: "sujets",
     step: "sujets",
     label: "Les sujets de la semaine",
-    purpose: "Client par client, ce qu’on raconte cette semaine. Ça s’écrit ici.",
+    purpose: "Client par client : ce qu’on raconte cette semaine, et comment on le tourne. Les deux s’écrivent ici.",
     toward: "aux sujets",
     counted: "sujet",
     folder: "sujet",

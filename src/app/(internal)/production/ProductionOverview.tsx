@@ -14,6 +14,8 @@ export interface OverviewRow {
    */
   offWeek: boolean;
   topic: string | null;
+  /** Comment le réaliser, dit en réunion. Nul tant que personne ne l'a écrit. */
+  how: string | null;
   /** Fichiers déposés et textes rédigés, tout à la fois. */
   done: boolean;
   href: string;
@@ -127,7 +129,24 @@ export function ProductionOverview({ rows, weekLabel, weekOffset, maxWeekOffset,
                 {rows.map((row) => (
                   <tr key={row.clientId} className="border-b border-line last:border-0 hover:bg-canvas">
                     <td className="px-4 py-3"><Link href={row.href} className="font-semibold hover:underline">{row.clientName}</Link></td>
-                    <td className="max-w-[200px] truncate px-4 py-3 text-ink-faint">{row.topic ?? "—"}</td>
+                    {/*
+                      * Le sujet et sa consigne dans la même cellule : c'est une
+                      * seule consigne en deux temps, et le vidéaste lit les deux
+                      * avant de partir. Le sujet reste sur une ligne, la
+                      * consigne se déplie en dessous — tronquée dans le tableau,
+                      * entière au survol, parce qu'elle fait plusieurs phrases.
+                      */}
+                    <td className="max-w-[260px] px-4 py-3 align-top text-ink-faint">
+                      <p className="truncate">{row.topic ?? "—"}</p>
+                      {row.how && (
+                        <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-ink-faint" title={row.how}>
+                          {row.how}
+                        </p>
+                      )}
+                      {row.topic && !row.how && (
+                        <p className="mt-0.5 text-xs text-state-progress-ink">Comment faire : non précisé.</p>
+                      )}
+                    </td>
                     {CONTENT_BUCKETS.map((bucket) => (
                       <td key={bucket.key} className="px-2 py-3 text-center">
                         <BucketCell progress={row.progress[bucket.key]} color={bucket.accent} label={bucket.label}/>
