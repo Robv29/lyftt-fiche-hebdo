@@ -113,7 +113,7 @@ export const MEETING_RUN_STAGES: readonly MeetingRunStageDeclaration[] = [
     key: "clients",
     step: "semaine_passee",
     label: "Client par client",
-    purpose: "Un dossier à l’écran : les faits sont là, il reste à trancher. Le verdict est facultatif.",
+    purpose: "Un dossier à l’écran : les faits sont là, il reste à trancher. Chaque client reçoit son verdict — y compris ceux sans fiche.",
     toward: "aux clients",
     counted: "verdict",
     folder: "client",
@@ -122,7 +122,7 @@ export const MEETING_RUN_STAGES: readonly MeetingRunStageDeclaration[] = [
     key: "equipe",
     step: "semaine_passee",
     label: "Côté équipe",
-    purpose: "La charge est déjà mesurée : on n’écrit que ce qu’elle ne dit pas. Facultatif.",
+    purpose: "La charge est déjà mesurée : on n’écrit que ce qu’elle ne dit pas. Le seul moment resté libre.",
     toward: "à l’équipe",
     counted: "note",
     folder: null,
@@ -158,7 +158,7 @@ export const MEETING_RUN_STAGES: readonly MeetingRunStageDeclaration[] = [
     key: "shootings",
     step: "shootings",
     label: "Les shootings de la semaine",
-    purpose: "Chaque tournage, briefé avant d’y aller. C’est le seul moment qui retient la clôture.",
+    purpose: "Chaque tournage, briefé avant d’y aller. Le cadreur part mercredi : ça ne se rattrape pas.",
     toward: "aux shootings",
     counted: "brief",
     folder: "shooting",
@@ -275,10 +275,36 @@ export function meetingRun(input: MeetingRunInput): MeetingRun {
     cloture: { done: 0, total: 0 },
   };
 
+/**
+ * Ce que chaque étape compte, et donc ce qui la retient.
+ *
+ * Déduit et non recopié : `MEETING_STEPS` dit *si* l'étape bloque, cette table
+ * dit *quoi*. C'est l'exacte correspondance avec ce que `meetingProgress`
+ * mesure — verdicts, sujets, briefs —, et une étape ne peut donc pas refuser
+ * la clôture pour une quantité que son avancement ne compte pas.
+ */
+const STEP_COUNTED: Readonly<Record<MeetingStepKey, string>> = {
+  semaine_passee: "verdict",
+  sujets: "sujet",
+  shootings: "brief",
+};
+
   const stages = MEETING_RUN_STAGES.map((declaration) => {
     const { done, total } = counts[declaration.key];
     const left = Math.max(0, total - done);
-    const blocking = declaration.step ? meetingStep(declaration.step).blocks : false;
+    /*
+     * Un moment retient la clôture quand son étape la retient **et** qu'il
+     * porte ce que cette étape compte.
+     *
+     * Sans cette seconde condition, « Côté équipe » bloquerait : il appartient
+     * à l'étape de la semaine passée, qui retient désormais la clôture, mais
+     * il compte des notes — et la note d'équipe est restée libre, parce
+     * qu'elle ne se rattache à aucun client et n'a pas de total à atteindre.
+     * Le refus de clôture, lui, ne regarde que les verdicts.
+     */
+    const blocking = declaration.step !== null
+      && meetingStep(declaration.step).blocks
+      && declaration.counted === STEP_COUNTED[declaration.step];
     const optional = declaration.counted !== null && !blocking;
     return {
       ...declaration,

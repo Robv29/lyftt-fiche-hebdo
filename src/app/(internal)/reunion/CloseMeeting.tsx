@@ -47,7 +47,12 @@ export function CloseMeeting({
   const [feedback, setFeedback] = useState<{ ok: boolean; message?: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const closing = live ? meetingClosing({ status, shootings: live.shootings }) : { canClose, blockers };
+  /*
+   * L'avancement vivant porte déjà les motifs : le recalculer ici sans les
+   * verdicts ni les sujets aurait affiché « prêt à clore » sous une barre à
+   * 40 %.
+   */
+  const closing = live ? live.progress : { canClose, blockers };
 
   return (
     <section className="section-card">

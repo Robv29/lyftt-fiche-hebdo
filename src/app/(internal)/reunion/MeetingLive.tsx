@@ -97,15 +97,23 @@ export function MeetingLiveProvider({
       return { ...shooting, briefComplete: reported.complete, briefMissing: reported.missing };
     });
 
+    /*
+     * Un seul calcul, et la clôture en sort : `meetingProgress` appelle déjà
+     * `meetingClosing`. Les appeler tous les deux ici revenait à demander deux
+     * fois la même chose, et à risquer qu'un jour l'un reçoive les comptes
+     * vivants et l'autre les comptes du chargement.
+     */
+    const progress = meetingProgress({
+      status,
+      shootings: live,
+      verdicts: { done: posed.size, total: verdicts.total },
+      topics: { done: written.size, total: topics.total },
+    });
+
     return {
       shootings: live,
-      progress: meetingProgress({
-        status,
-        shootings: live,
-        verdicts: { done: posed.size, total: verdicts.total },
-        topics: { done: written.size, total: topics.total },
-      }),
-      canClose: meetingClosing({ status, shootings: live }).canClose,
+      progress,
+      canClose: progress.canClose,
       posed,
       written,
       reportBrief: (lineId, state) => setBriefs((current) => ({ ...current, [lineId]: state })),

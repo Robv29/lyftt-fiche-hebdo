@@ -16,6 +16,7 @@ import {
   isMeetingStatus,
   isMeetingVerdict,
   meetingClosing,
+  meetingCounts,
   meetingEscalatesAt,
   meetingOpensAt,
   meetingProgress,
@@ -439,6 +440,17 @@ export async function readMeetingWorkspace(
     note: verdictByClient.get(facts.clientId)?.note ?? null,
   }));
 
+  /*
+   * Une seule entrée pour la clôture et pour l'avancement : les deux disaient
+   * « complète » et « il manque quatre sujets » en même temps quand leurs
+   * calculs divergeaient.
+   */
+  const closingInput = {
+    status: meeting.status,
+    shootings: scan.shootings,
+    ...meetingCounts({ reviews, subjects: scan.subjects }),
+  };
+
   const actions = actionsByMeeting.get(meeting.id) ?? [];
   const previousActions = previous ? actionsByMeeting.get(previous.id) ?? [] : [];
   const today = todayInParis(now);
@@ -462,21 +474,8 @@ export async function readMeetingWorkspace(
     previousActions,
     previousMeetingId: previous?.id ?? null,
     incompleteDossiers,
-    closing: meetingClosing({ status: meeting.status, shootings: scan.shootings }),
-    progress: meetingProgress({
-      status: meeting.status,
-      shootings: scan.shootings,
-      verdicts: {
-        done: reviews.filter((review) => review.verdict !== null).length,
-        total: reviews.length,
-      },
-      topics: {
-        // Le sujet qui compte est celui qui fait foi : la fiche, sinon la réunion.
-        done: scan.subjects.filter((subject) =>
-          Boolean(subject.topic?.trim() || subject.meetingTopic?.trim())).length,
-        total: scan.subjects.length,
-      },
-    }),
+    closing: meetingClosing(closingInput),
+    progress: meetingProgress(closingInput),
     review: meetingReviewStats(scan.facts, {
       load: scan.load,
       openActions: [...actions, ...previousActions],

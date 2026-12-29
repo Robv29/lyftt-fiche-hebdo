@@ -105,13 +105,23 @@ describe("les moments du déroulé", () => {
     expect(previousStageKey("shootings")).toBe("sujets");
   });
 
-  it("n'inventent aucune étape qui retienne la clôture : seuls les shootings bloquent", () => {
+  it("n'inventent aucune étape qui retienne la clôture, et laissent la note libre", () => {
+    /*
+     * Les trois étapes déclarées bloquent, mais un moment ne bloque que s'il
+     * porte ce que son étape compte. « Côté équipe » partage l'étape de la
+     * semaine passée et reste pourtant facultatif : il compte des notes, et le
+     * refus de clôture ne regarde que les verdicts.
+     */
     const run = meetingRun(input({ shootings: [shooting()] }));
-    expect(run.stages.filter((stage) => stage.blocking).map((stage) => stage.key)).toEqual(["shootings"]);
-    expect(stageOf(run, "clients").optional).toBe(true);
+    expect(run.stages.filter((stage) => stage.blocking).map((stage) => stage.key))
+      .toEqual(["clients", "sujets", "shootings"]);
+    expect(stageOf(run, "clients").optional).toBe(false);
     expect(stageOf(run, "equipe").optional).toBe(true);
-    expect(stageOf(run, "sujets").optional).toBe(true);
+    expect(stageOf(run, "sujets").optional).toBe(false);
     expect(stageOf(run, "shootings").optional).toBe(false);
+    // Les moments qui n'attendent rien ne sont ni bloquants ni facultatifs.
+    expect(stageOf(run, "mise_en_route").blocking).toBe(false);
+    expect(stageOf(run, "nouveaux_clients").blocking).toBe(false);
   });
 
   it("partagent une étape à deux : la revue client et le côté équipe", () => {
@@ -151,10 +161,15 @@ describe("les moments du déroulé", () => {
       verdicts: { done: 35, total: 37 },
       shootings: [shooting({ lineId: "a" }), shooting({ lineId: "b" })],
     }));
-    expect(stageOf(run, "clients").remaining).toBe("2 verdicts sans réponse");
+    // « à finir » depuis que les verdicts retiennent la clôture : « sans
+    // réponse » se lisait comme une invitation à passer.
+    expect(stageOf(run, "clients").remaining).toBe("2 verdicts à finir");
     expect(stageOf(run, "shootings").remaining).toBe("2 briefs à finir");
     const one = meetingRun(input({ verdicts: { done: 36, total: 37 } }));
-    expect(stageOf(one, "clients").remaining).toBe("1 verdict sans réponse");
+    expect(stageOf(one, "clients").remaining).toBe("1 verdict à finir");
+    // La note d'équipe, elle, reste une invitation : rien ne la réclame.
+    const note = meetingRun(input({ teamNotes: { done: 0, total: 3 } }));
+    expect(stageOf(note, "equipe").remaining).toBe("3 notes sans réponse");
   });
 
   it("tiennent un moment sans rien d'attendu pour fini", () => {

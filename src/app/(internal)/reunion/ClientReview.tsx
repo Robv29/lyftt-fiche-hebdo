@@ -33,10 +33,13 @@ import { useMeetingLive } from "./MeetingLive";
  * teinte ambre était jusqu'ici codée en dur faute de jeton, et l'état ne se
  * disait que par la couleur.
  *
- * **Le verdict est facultatif depuis ce lot** — il ne retient plus la clôture.
- * Sur trente-sept clients actifs dont vingt-deux sans aucune fiche la semaine
- * passée, l'exiger revenait à faire cliquer trente-sept fois pour pouvoir
- * clore. L'écran le dit, et le compte rendu se contente de ce qui a été posé.
+ * **Le verdict retient de nouveau la clôture**, et chaque client en reçoit un.
+ * Il avait été rendu facultatif quand le portefeuille comptait trente-sept
+ * clients actifs dont vingt-deux sans aucune fiche : exiger trente-sept clics
+ * était intenable. Ils sont vingt-trois aujourd'hui, dont cinq sans fiche, et
+ * la réunion du 28 décembre s'est clôturée avec un seul verdict posé sur
+ * vingt-trois. Le propriétaire a retranché : cent pour cent, sans exception,
+ * y compris les clients sans fiche — c'est là qu'il y a le plus à dire.
  *
  * **L'enregistrement se voit.** Le verdict partait au clic sans un mot ; seul
  * l'échec parlait. Il dit maintenant « enregistré », comme la note d'équipe.

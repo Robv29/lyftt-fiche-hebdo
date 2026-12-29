@@ -41,6 +41,7 @@ import {
   type MeetingClientFacts,
   type MeetingClientReview,
   type MeetingShooting,
+  meetingCounts,
 } from "@/lib/domain/weekly-meeting";
 import {
   buildMeetingAgendaSubject,
@@ -117,6 +118,14 @@ function action(overrides: Partial<MeetingAction> = {}): MeetingAction {
     clientName: overrides.clientName ?? null,
   };
 }
+
+/**
+ * Étapes 1 et 2 déjà faites.
+ *
+ * Les tests de cette section portent sur les briefs de shooting : sans ce
+ * neutre, chacun d'eux échouerait pour un motif qu'il ne teste pas.
+ */
+const FAIT = { done: 0, total: 0 } as const;
 
 describe("les deux moments du lundi", () => {
   it("lit la semaine ISO sur la date civile parisienne, pas sur UTC", () => {
@@ -235,24 +244,24 @@ describe("la clôture", () => {
    * verdict étaient écrits pour être retournés : les voici.
    */
   it("ne retient plus la clôture sur un verdict manquant", () => {
-    const closing = meetingClosing({ status: "en_cours", shootings: [] });
+    const closing = meetingClosing({ status: "en_cours", shootings: [], verdicts: FAIT, topics: FAIT });
     expect(closing.canClose).toBe(true);
     expect(closing.blockers).toEqual([]);
   });
 
   it("accepte quand les briefs de la semaine sont complets", () => {
-    const closing = meetingClosing({ status: "en_cours", shootings: [shooting()] });
+    const closing = meetingClosing({ status: "en_cours", shootings: [shooting()], verdicts: FAIT, topics: FAIT });
     expect(closing.canClose).toBe(true);
     expect(closing.blockers).toEqual([]);
   });
 
   it("ne bloque pas sur les sujets : un lundi matin, tous ne sont pas arrêtés", () => {
-    const closing = meetingClosing({ status: "a_remplir", shootings: [] });
+    const closing = meetingClosing({ status: "a_remplir", shootings: [], verdicts: FAIT, topics: FAIT });
     expect(closing.canClose).toBe(true);
   });
 
   it("refuse de clôturer deux fois", () => {
-    const closing = meetingClosing({ status: "cloturee", shootings: [] });
+    const closing = meetingClosing({ status: "cloturee", shootings: [], verdicts: FAIT, topics: FAIT });
     expect(closing.canClose).toBe(false);
     expect(closing.blockers[0].message).toContain("déjà clôturée");
   });
@@ -273,7 +282,7 @@ describe("la clôture", () => {
     expect(shootingsBlockingClosure([incomplet])).toHaveLength(1);
     expect(shootingsBlockingClosure([shooting({ briefComplete: true })])).toEqual([]);
 
-    const closing = meetingClosing({ status: "en_cours", shootings: [incomplet] });
+    const closing = meetingClosing({ status: "en_cours", shootings: [incomplet], verdicts: FAIT, topics: FAIT });
     expect(closing.canClose).toBe(false);
     expect(closing.blockers).toHaveLength(1);
     expect(closing.blockers[0].step).toBe("shootings");
@@ -296,7 +305,7 @@ describe("la clôture", () => {
     // un fait consigné sur la fiche, pas une appréciation.
     const annule = shooting({ cancelled: true, briefComplete: false, briefMissing: ["Brief non ouvert."] });
     expect(shootingsBlockingClosure([annule])).toEqual([]);
-    expect(meetingClosing({ status: "en_cours", shootings: [annule] }).canClose).toBe(true);
+    expect(meetingClosing({ status: "en_cours", shootings: [annule], verdicts: FAIT, topics: FAIT }).canClose).toBe(true);
   });
 
   it("dit l'état du brief en une ligne, pour les mails et la clôture", () => {
@@ -515,9 +524,9 @@ describe("à qui part le compte rendu", () => {
 describe("le fil d'avancement", () => {
   it("mesure les trois étapes à parts égales, et dit laquelle retient la clôture", () => {
     /*
-     * Une étape facultative compte dans la barre : elle mesure le travail de
-     * la réunion, pas la permission de clore. Et l'unique shooting ne doit pas
-     * être écrasé par trente-sept verdicts : chaque étape vaut un tiers.
+     * Chaque étape vaut un tiers, quel que soit son volume : l'unique shooting
+     * ne doit pas être écrasé par vingt-trois verdicts. Et les trois retiennent
+     * désormais la clôture — un seul verdict manquant suffit à la refuser.
      */
     const progress = meetingProgress({
       status: "en_cours",
@@ -528,12 +537,13 @@ describe("le fil d'avancement", () => {
 
     expect(progress.steps.map((step) => step.percentage)).toEqual([25, 100, 0]);
     expect(progress.percentage).toBe(42);
-    expect(progress.steps[0].blocking).toBe(false);
-    expect(progress.steps[1].blocking).toBe(false);
-    expect(progress.steps[2].blocking).toBe(true);
-    expect(progress.steps[0].remaining).toContain("facultatif");
+    expect(progress.steps.every((step) => step.blocking)).toBe(true);
+    expect(progress.steps[0].remaining).toContain("retient la clôture");
     expect(progress.steps[2].remaining).toContain("retient la clôture");
     expect(progress.canClose).toBe(false);
+    // Les motifs suivent l'ordre de la réunion, pas celui du calcul.
+    expect(progress.blockers.map((blocker) => blocker.step)).toEqual(["semaine_passee", "shootings"]);
+    expect(progress.blockers[0].message).toBe("3 clients sans verdict sur 4.");
   });
 
   it("compte une étape sans rien d'attendu comme faite, et ne réclame rien", () => {
@@ -788,5 +798,107 @@ describe("meetingClosingLabel", () => {
         { step: "shootings", message: "Shooting Beta — brief incomplet" },
       ],
     })).toBe("2 points retiennent la clôture");
+  });
+});
+
+describe("la clôture exige cent pour cent", () => {
+  /*
+   * Le cas qui a provoqué la règle : la réunion du 28 décembre s'est clôturée
+   * avec un seul verdict posé sur vingt-trois, tous les sujets écrits et tous
+   * les briefs faits. Le caractère facultatif le permettait.
+   */
+  it("refuse de clore une revue client laissée en plan", () => {
+    const closing = meetingClosing({
+      status: "en_cours",
+      shootings: [],
+      verdicts: { done: 1, total: 23 },
+      topics: { done: 23, total: 23 },
+    });
+    expect(closing.canClose).toBe(false);
+    expect(closing.blockers).toHaveLength(1);
+    expect(closing.blockers[0].step).toBe("semaine_passee");
+    expect(closing.blockers[0].message).toBe("22 clients sans verdict sur 23.");
+  });
+
+  it("refuse de clore un sujet manquant, et le dit au singulier", () => {
+    const closing = meetingClosing({
+      status: "en_cours",
+      shootings: [],
+      verdicts: { done: 23, total: 23 },
+      topics: { done: 22, total: 23 },
+    });
+    expect(closing.canClose).toBe(false);
+    expect(closing.blockers[0].message).toBe("1 sujet à écrire sur 23.");
+  });
+
+  it("énumère les trois motifs dans l'ordre de la réunion", () => {
+    /*
+     * Celui qui clôt remonte le fil comme il l'a vécu : la semaine passée, les
+     * sujets, les shootings. Un ordre dicté par le calcul l'obligerait à
+     * chercher.
+     */
+    const closing = meetingClosing({
+      status: "en_cours",
+      shootings: [shooting({ briefComplete: false, briefMissing: ["Heure d’arrivée."] })],
+      verdicts: { done: 0, total: 2 },
+      topics: { done: 0, total: 2 },
+    });
+    expect(closing.blockers.map((blocker) => blocker.step))
+      .toEqual(["semaine_passee", "sujets", "shootings"]);
+  });
+
+  it("laisse clore quand tout est posé", () => {
+    const closing = meetingClosing({
+      status: "en_cours",
+      shootings: [shooting({ briefComplete: true })],
+      verdicts: { done: 23, total: 23 },
+      topics: { done: 23, total: 23 },
+    });
+    expect(closing.canClose).toBe(true);
+    expect(closing.blockers).toEqual([]);
+  });
+
+  it("ne réclame rien quand il n'y a rien à réclamer", () => {
+    // Une semaine sans client attendu ni tournage : la réunion se clôt.
+    expect(meetingClosing({
+      status: "en_cours", shootings: [],
+      verdicts: { done: 0, total: 0 }, topics: { done: 0, total: 0 },
+    }).canClose).toBe(true);
+  });
+
+  it("déclare les trois étapes bloquantes, et le catalogue fait foi", () => {
+    /*
+     * `blocks` est lu par l'écran, par l'e-mail d'ordre du jour et par le refus
+     * de clôture. Si le catalogue disait autre chose que la règle, l'un des
+     * trois mentirait.
+     */
+    expect(MEETING_STEPS.every((step) => step.blocks)).toBe(true);
+  });
+});
+
+describe("meetingCounts : un seul calcul pour trois lecteurs", () => {
+  it("compte un verdict posé, quel qu'il soit", () => {
+    const counts = meetingCounts({
+      reviews: [{ verdict: "ca_roule" }, { verdict: "a_surveiller" }, { verdict: null }],
+      subjects: [],
+    });
+    expect(counts.verdicts).toEqual({ done: 2, total: 3 });
+  });
+
+  it("tient le sujet de la fiche comme celui de la réunion", () => {
+    /*
+     * Les deux destinations valent : la fiche quand elle existe, la réunion
+     * sinon. N'en compter qu'une aurait réclamé un sujet déjà écrit.
+     */
+    const counts = meetingCounts({
+      reviews: [],
+      subjects: [
+        { topic: "Les huîtres de Noël", meetingTopic: null },
+        { topic: null, meetingTopic: "La galette" },
+        { topic: "   ", meetingTopic: "  " },
+        { topic: null, meetingTopic: null },
+      ],
+    });
+    expect(counts.topics).toEqual({ done: 2, total: 4 });
   });
 });

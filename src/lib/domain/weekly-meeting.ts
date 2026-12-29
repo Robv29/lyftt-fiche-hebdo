@@ -293,7 +293,7 @@ export function verdictCallsForAction(verdict: MeetingVerdict): boolean {
  * n'entrent pas ici.
  *
  * **Et « on n'est pas obligé de tout traiter »** : chaque étape dit si elle
- * retient la clôture (`blocks`). Une seule le fait — les shootings.
+ * retient la clôture (`blocks`). Les trois le font.
  *
  * `purpose` et `says` ne sont pas décoratifs : ils sont le **contenu de
  * l'ordre du jour** envoyé par e-mail à 14 h. L'équipe est dans la salle, elle
@@ -333,10 +333,10 @@ export const MEETING_STEPS: readonly MeetingStepDeclaration[] = [
       "Les retours clients par motif, et surtout ceux qui reviennent d’une semaine sur l’autre chez le même client : c’est là qu’il y a une consigne à changer.",
       "Le délai de réponse aux corrections, les fiches parties à temps ou non, les publications confirmées ou non.",
       "La charge par personne : qui a rendu à l’heure, qui est en retard, ce qui a bloqué.",
-      "Un verdict par client et une note d’équipe si elles servent : facultatifs, ils ne retiennent pas la clôture.",
+      "Un verdict par client : chacun en reçoit un, y compris ceux dont aucune fiche n’est partie — c’est là qu’il y a le plus à dire. La note d’équipe reste libre.",
       "Chaque problème se transforme en action : un titre, un responsable, une date.",
     ],
-    blocks: false,
+    blocks: true,
   },
   {
     key: "sujets",
@@ -349,18 +349,18 @@ export const MEETING_STEPS: readonly MeetingStepDeclaration[] = [
       "Les envies déposées par les clients sur leur lien de validation : elles existent pour ce moment-là.",
       "Un client dont le rythme vendu ne prévoit rien cette semaine n’est pas dans la liste.",
     ],
-    blocks: false,
+    blocks: true,
   },
   {
     key: "shootings",
     position: 3,
     label: "Les shootings de la semaine",
-    purpose: "Chaque tournage de la semaine, briefé avant d’y aller. C’est la seule étape qui retient la clôture.",
+    purpose: "Chaque tournage de la semaine, briefé avant d’y aller. Le cadreur part mercredi : c’est maintenant ou jamais.",
     says: [
       "Client, date, lieu : les tournages qui tombent dans la semaine.",
       "Le brief de chaque shooting se remplit dans la réunion, sans en sortir : heure d’arrivée, adresse et accès, interlocuteur et téléphone, contraintes, ce qu’il faut livrer.",
       "Puis les thèmes : une liste de plans à cocher pour un lieu qui raconte, un thème écrit avec son hook pour chaque vidéo sinon. Le compte attendu est affiché, et il se tient.",
-      "Un shooting de la semaine sans brief complet empêche de clôturer la réunion. Le PDF du cadreur se télécharge d’ici.",
+      "Un shooting de la semaine sans brief complet empêche de clôturer la réunion, comme les deux étapes précédentes. Le PDF du cadreur se télécharge d’ici.",
     ],
     blocks: true,
   },
@@ -679,14 +679,38 @@ export function meetingShootingAnchor(lineId: string): string {
 
 export interface MeetingClosingInput {
   status: MeetingStatus;
-  /**
-   * Les tournages de la semaine, et l'état de leur brief.
-   *
-   * Les verdicts clients ne sont plus de la partie : ils ne retiennent plus la
-   * clôture, et garder le paramètre aurait laissé croire le contraire au
-   * prochain lecteur.
-   */
+  /** Les tournages de la semaine, et l'état de leur brief. */
   shootings: readonly MeetingShooting[];
+  /** Clients passés en revue, et verdicts posés sur eux. */
+  verdicts: { done: number; total: number };
+  /** Sujets attendus la semaine préparée, et sujets écrits. */
+  topics: { done: number; total: number };
+}
+
+/**
+ * Les deux comptes de l'avancement, calculés une fois pour tous les lecteurs.
+ *
+ * L'écran, l'action de clôture et le compte rendu les calculaient chacun de
+ * leur côté, avec la même expression recopiée. Une recopie de plus et l'un des
+ * trois aurait compté les sujets autrement que les deux autres : la réunion
+ * aurait alors affiché « complète » tout en refusant de se clore.
+ */
+export function meetingCounts(input: {
+  reviews: readonly { verdict: MeetingVerdict | null }[];
+  subjects: readonly { topic: string | null; meetingTopic: string | null }[];
+}): { verdicts: { done: number; total: number }; topics: { done: number; total: number } } {
+  return {
+    verdicts: {
+      done: input.reviews.filter((review) => review.verdict !== null).length,
+      total: input.reviews.length,
+    },
+    topics: {
+      // Le sujet qui compte est celui qui fait foi : la fiche, sinon la réunion.
+      done: input.subjects.filter((subject) =>
+        Boolean(subject.topic?.trim() || subject.meetingTopic?.trim())).length,
+      total: input.subjects.length,
+    },
+  };
 }
 
 /**
@@ -697,24 +721,32 @@ export interface MeetingClosingInput {
  * refuse sur `canClose`, l'e-mail de compte rendu ne part qu'après — tous
  * passent par cette fonction.
  *
- * **Une seule condition, et c'est un changement assumé** : les shootings de la
- * semaine sont briefés. Un tournage sans brief complet retient la clôture, et
- * le motif nomme ce qui manque sur ce tournage-là — pas « un brief est
- * incomplet », mais l'heure d'arrivée, le téléphone ou les trois thèmes qui
- * restent à écrire, avec l'ancre du panneau de la même page pour y aller.
- * C'est le seul moment de la semaine où toute l'équipe est là pour y répondre,
- * et c'est la seule chose qu'on ne peut pas rattraper plus tard : le cadreur
- * part mercredi.
+ * **Les trois étapes bloquent, et c'est un retour en arrière assumé.**
  *
- * **Ce qui ne bloque plus, et pourquoi.** Le verdict par client bloquait. Le
- * propriétaire a tranché : « on n'est pas obligé de tout traiter pendant la
- * réunion ». Et les chiffres lui donnent raison — les 37 clients actifs
- * entrent tous à l'étape 1, dont 22 sans aucune fiche la semaine passée : la
- * règle réclamait 37 clics pour pouvoir clore, dont 22 sur des dossiers sans
- * matière. Une règle qu'on ne peut pas tenir s'apprend à se contourner, et
- * c'est l'écran entier qu'on apprend à ignorer avec elle. Les verdicts, les
- * notes d'équipe et les sujets restent donc facultatifs — l'écran le dit, et
- * le compte rendu se contente de ce qui a été posé.
+ * Les shootings d'abord, pour la raison qui n'a jamais changé : le motif nomme
+ * ce qui manque sur ce tournage-là — pas « un brief est incomplet », mais
+ * l'heure d'arrivée, le téléphone ou les trois thèmes qui restent à écrire,
+ * avec l'ancre du panneau de la même page pour y aller. C'est le seul moment
+ * de la semaine où toute l'équipe est là pour y répondre, et le cadreur part
+ * mercredi.
+ *
+ * Les verdicts et les sujets ensuite, et c'est nouveau. Ils avaient été rendus
+ * facultatifs sur décision du propriétaire — « on n'est pas obligé de tout
+ * traiter pendant la réunion » —, et le raisonnement tenait : 37 clients
+ * actifs entraient à l'étape 1, dont 22 sans aucune fiche la semaine passée.
+ * La règle réclamait 37 clics, dont 22 sur des dossiers sans matière, et une
+ * règle qu'on ne peut pas tenir s'apprend à se contourner.
+ *
+ * Deux choses ont changé depuis. Le portefeuille est passé à 23 clients
+ * actifs, dont 5 sans fiche : le coût de la règle a presque diminué de moitié.
+ * Et surtout, la réunion du 28 décembre s'est clôturée avec **un seul verdict
+ * posé sur 23**, tous les sujets écrits et tous les briefs faits — exactement
+ * ce que le caractère facultatif permettait. Le propriétaire a retranché :
+ * cent pour cent, sans exception, y compris les clients sans fiche, parce que
+ * c'est précisément là qu'il y a quelque chose à dire.
+ *
+ * La note d'équipe, elle, reste libre : elle ne se rattache à aucun client et
+ * n'a pas de compte à atteindre.
  */
 export function meetingClosing(input: MeetingClosingInput): {
   canClose: boolean;
@@ -724,6 +756,26 @@ export function meetingClosing(input: MeetingClosingInput): {
 
   if (isMeetingClosed(input.status)) {
     return { canClose: false, blockers: [{ step: "semaine_passee", message: "Réunion déjà clôturée." }] };
+  }
+
+  /*
+   * L'ordre des motifs suit l'ordre de la réunion : celui qui clôt lit
+   * d'abord ce qui s'est joué en premier, et remonte le fil comme il l'a vécu.
+   */
+  const verdictsLeft = Math.max(0, input.verdicts.total - input.verdicts.done);
+  if (verdictsLeft > 0) {
+    blockers.push({
+      step: "semaine_passee",
+      message: `${plural(verdictsLeft, "client")} sans verdict sur ${input.verdicts.total}.`,
+    });
+  }
+
+  const topicsLeft = Math.max(0, input.topics.total - input.topics.done);
+  if (topicsLeft > 0) {
+    blockers.push({
+      step: "sujets",
+      message: `${plural(topicsLeft, "sujet")} à écrire sur ${input.topics.total}.`,
+    });
   }
 
   for (const shooting of shootingsBlockingClosure(input.shootings)) {
@@ -797,20 +849,15 @@ export function meetingClosingLabel(progress: MeetingProgress): string {
  * Le global pondère chaque étape à l'identique : trente-sept verdicts ne
  * doivent pas écraser l'unique shooting qui, lui, empêche de clôturer.
  */
-export function meetingProgress(input: MeetingClosingInput & {
-  /** Verdicts posés sur clients passés en revue. */
-  verdicts: { done: number; total: number };
-  /** Sujets écrits sur clients attendus la semaine préparée. */
-  topics: { done: number; total: number };
-}): MeetingProgress {
+export function meetingProgress(input: MeetingClosingInput): MeetingProgress {
   const briefable = input.shootings.filter((shooting) => !shooting.cancelled);
   const briefed = briefable.filter((shooting) => shooting.briefComplete).length;
 
   const steps: MeetingStepProgress[] = [
     stepProgress("semaine_passee", input.verdicts.done, input.verdicts.total, (left) =>
-      `${plural(left, "client")} sans verdict — facultatif`),
+      `${plural(left, "client")} sans verdict — retient la clôture`),
     stepProgress("sujets", input.topics.done, input.topics.total, (left) =>
-      `${plural(left, "sujet")} à écrire — facultatif`),
+      `${plural(left, "sujet")} à écrire — retient la clôture`),
     stepProgress("shootings", briefed, briefable.length, (left) =>
       `${plural(left, "brief")} à finir — retient la clôture`),
   ];

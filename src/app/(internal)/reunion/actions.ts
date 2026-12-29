@@ -6,6 +6,7 @@ import {
   MEETING_MINUTES_ROLES,
   MEETING_VERDICTS,
   meetingClosing,
+  meetingCounts,
   type MeetingClientReview,
 } from "@/lib/domain/weekly-meeting";
 import { requireEditorialProfile } from "@/lib/internal/authorization";
@@ -364,7 +365,11 @@ export async function closeMeeting(meetingId: string): Promise<MeetingActionResu
     note: verdictByClient.get(facts.clientId)?.note ?? null,
   }));
 
-  const closing = meetingClosing({ status: meeting.status, shootings: scan.shootings });
+  const closing = meetingClosing({
+    status: meeting.status,
+    shootings: scan.shootings,
+    ...meetingCounts({ reviews, subjects: scan.subjects }),
+  });
   if (!closing.canClose) {
     return { ok: false, message: closing.blockers.map((blocker) => blocker.message).join(" ") };
   }
