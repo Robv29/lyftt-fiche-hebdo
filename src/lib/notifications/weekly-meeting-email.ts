@@ -16,6 +16,7 @@ import {
   type MeetingTotals,
   type MeetingWeek,
 } from "@/lib/domain/weekly-meeting";
+import { emailAction, emailPanel, emailShell, emailWordmark } from "./email-html";
 import { escape } from "./ticket-email";
 import { weekLabel } from "./sheet-send-alert";
 
@@ -235,21 +236,18 @@ export function buildMeetingAgendaHtml(input: MeetingAgendaInput): string {
   }).join("");
 
   const previous = input.previousActions.length > 0
-    ? `<section style="margin:0 0 22px;padding:12px 14px;background:#f6f8fb;border-radius:8px;">
-        <h2 style="margin:0 0 6px;font-size:13px;font-weight:600;">Actions de la réunion précédente</h2>
+    ? emailPanel({
+        bgcolor: "#f6f8fb",
+        margin: "0 0 22px",
+        cell: "border-radius:8px;",
+        body: `<h2 style="margin:0 0 6px;font-size:13px;font-weight:600;">Actions de la réunion précédente</h2>
         <ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.6;">
           ${input.previousActions.map((action) => `<li>${escape(actionLine(action).slice(2))}</li>`).join("")}
-        </ul>
-      </section>`
+        </ul>`,
+      })
     : "";
 
-  return `<!doctype html>
-<html lang="fr"><body style="margin:0;padding:24px;background:#fafaf9;
-  font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;color:#111;">
-  <div style="max-width:620px;margin:0 auto;background:#fff;border:1px solid #e4e4e4;
-       border-radius:10px;padding:28px;">
-    <p style="margin:0 0 20px;font-size:20px;font-weight:700;letter-spacing:-0.02em;">lyftt.</p>
-
+  return emailShell(`${emailWordmark()}
     <h1 style="margin:0 0 6px;font-size:18px;line-height:1.4;">
       ${escape(`Réunion de production du ${fullDay(input.week.weekStart)}`)}
     </h1>
@@ -263,19 +261,12 @@ export function buildMeetingAgendaHtml(input: MeetingAgendaInput): string {
     ${previous}
     ${steps}
 
-    <p style="margin:24px 0 0;">
-      <a href="${escape(input.meetingUrl)}" style="display:inline-block;background:#111;color:#fff;
-         text-decoration:none;padding:11px 20px;border-radius:6px;font-size:14px;font-weight:500;">
-        Remplir la réunion
-      </a>
-    </p>
+    ${emailAction(escape(input.meetingUrl), "Remplir la réunion")}
 
     <p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #e4e4e4;
        font-size:12px;color:#8a8a8a;">
       ${escape(`Envoyé automatiquement le lundi à ${MEETING_ESCALATION_HOUR} h quand la réunion de ${MEETING_HOUR} h n’est pas clôturée.`)}
-    </p>
-  </div>
-</body></html>`;
+    </p>`, { maxWidth: 620 });
 }
 
 // ---------------------------------------------------------------------------
@@ -353,13 +344,7 @@ export function buildMeetingMinutesHtml(input: MeetingMinutesInput): string {
     ? `<ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.6;">${items.map((item) => `<li>${item}</li>`).join("")}</ul>`
     : `<p style="margin:0;font-size:13px;color:#8a8a8a;">${escape(empty)}</p>`;
 
-  return `<!doctype html>
-<html lang="fr"><body style="margin:0;padding:24px;background:#fafaf9;
-  font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;color:#111;">
-  <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e4e4e4;
-       border-radius:10px;padding:28px;">
-    <p style="margin:0 0 20px;font-size:20px;font-weight:700;letter-spacing:-0.02em;">lyftt.</p>
-
+  return emailShell(`${emailWordmark()}
     <h1 style="margin:0 0 6px;font-size:18px;line-height:1.4;">
       ${escape(`Compte rendu de la réunion du ${fullDay(input.week.weekStart)}`)}
     </h1>
@@ -395,17 +380,10 @@ export function buildMeetingMinutesHtml(input: MeetingMinutesInput): string {
       "Aucun shooting cette semaine.",
     ))}
 
-    <p style="margin:24px 0 0;">
-      <a href="${escape(input.meetingUrl)}" style="display:inline-block;background:#111;color:#fff;
-         text-decoration:none;padding:11px 20px;border-radius:6px;font-size:14px;font-weight:500;">
-        Revoir la réunion
-      </a>
-    </p>
+    ${emailAction(escape(input.meetingUrl), "Revoir la réunion")}
 
     <p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #e4e4e4;
        font-size:12px;color:#8a8a8a;">
       Envoyé à l’équipe interne à la clôture de la réunion.
-    </p>
-  </div>
-</body></html>`;
+    </p>`);
 }

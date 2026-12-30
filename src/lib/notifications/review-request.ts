@@ -1,3 +1,4 @@
+import { emailAction, emailShell, emailWordmark } from "./email-html";
 import { escape } from "./ticket-email";
 
 /**
@@ -116,24 +117,13 @@ export function buildReviewText(input: ReviewEmailInput): string {
 
 export function buildReviewHtml(input: ReviewEmailInput): string {
   const url = escape(input.reviewUrl);
-  return `<!doctype html>
-<html lang="fr"><body style="margin:0;padding:24px;background:#fafaf9;
-  font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;color:#111;">
-  <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e4e4e4;
-       border-radius:10px;padding:28px;">
-    <p style="margin:0 0 20px;font-size:20px;font-weight:700;letter-spacing:-0.02em;">lyftt.</p>
+  return emailShell(`${emailWordmark()}
 
     <h1 style="margin:0 0 6px;font-size:18px;line-height:1.4;">${escape(salutation(input))}</h1>
     <p style="margin:0 0 16px;font-size:15px;line-height:1.6;">${escape(SEASONS[input.quarter].hook)}</p>
     <p style="margin:0 0 20px;font-size:15px;line-height:1.6;">${escape(ask(input))}</p>
 
-    <p style="margin:0 0 20px;">
-      <a href="${url}" style="display:inline-block;padding:13px 22px;background:#111;color:#fff;
-         border-radius:8px;font-size:15px;font-weight:600;text-decoration:none;">${escape(CTA_LABEL)} ⭐</a>
-    </p>
-    <p style="margin:0 0 20px;font-size:12px;line-height:1.5;color:#8a8a8a;">
-      Le bouton ne s’ouvre pas${NBSP}? Copiez ce lien${NBSP}: <a href="${url}" style="color:#8a8a8a;">${url}</a>
-    </p>
+    ${emailAction(url, `${escape(CTA_LABEL)} ⭐`, { margin: "0 0 4px" })}
 
     <p style="margin:0 0 16px;font-size:15px;line-height:1.6;">${escape(ALREADY_DONE)}</p>
     <p style="margin:0;font-size:15px;line-height:1.6;">${escape(CLOSING)}</p>
@@ -144,6 +134,5 @@ export function buildReviewHtml(input: ReviewEmailInput): string {
       <strong>${escape(SIGNATURE)}</strong>
     </p>
     <p style="margin:16px 0 0;font-size:12px;line-height:1.5;color:#8a8a8a;">${escape(OPT_OUT)}</p>
-  </div>
-</body></html>`;
+`);
 }

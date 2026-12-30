@@ -1,3 +1,4 @@
+import { emailAction, emailShell, emailWordmark } from "./email-html";
 import {
   MISSING_REASON_LABELS,
   missingCountsByReason,
@@ -103,12 +104,7 @@ function row(sheet: MissingSheet): string {
 export function buildSheetSendAlertHtml(input: SheetSendAlertInput): string {
   const url = escape(input.planningUrl);
 
-  return `<!doctype html>
-<html lang="fr"><body style="margin:0;padding:24px;background:#fafaf9;
-  font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;color:#111;">
-  <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e4e4e4;
-       border-radius:10px;padding:28px;">
-    <p style="margin:0 0 20px;font-size:20px;font-weight:700;letter-spacing:-0.02em;">lyftt.</p>
+  return emailShell(`${emailWordmark()}
 
     <h1 style="margin:0 0 6px;font-size:18px;line-height:1.4;">
       ${escape(`Semaine du ${weekLabel(input.weekStart)} : ${countLabel(input.missing.length)}`)}
@@ -119,17 +115,11 @@ export function buildSheetSendAlertHtml(input: SheetSendAlertInput): string {
       ${input.missing.map(row).join("")}
     </table>
 
-    <p style="margin:24px 0 0;">
-      <a href="${url}" style="display:inline-block;background:#111;color:#fff;
-         text-decoration:none;padding:11px 20px;border-radius:6px;font-size:14px;font-weight:500;">
-        Ouvrir le planning
-      </a>
-    </p>
+    ${emailAction(url, "Ouvrir le planning")}
 
     <p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #e4e4e4;
        font-size:12px;color:#8a8a8a;">
       Alerte automatique du vendredi 16 h — lue sur le statut des fiches.
     </p>
-  </div>
-</body></html>`;
+`);
 }

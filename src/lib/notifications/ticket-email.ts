@@ -1,5 +1,6 @@
 import { getTicketTypeDefinition, type TicketType } from "@/lib/domain/ticket-types";
 import type { TicketPriority } from "@/lib/domain/types";
+import { emailAction, emailPanel, emailShell, emailWordmark } from "./email-html";
 
 /**
  * Composition des alertes e-mail envoyées à l'équipe quand un client demande
@@ -159,23 +160,27 @@ export function buildHtmlBody(input: TicketEmailInput): string {
   ].filter(Boolean);
 
   const escalation = input.escalationReasons?.length
-    ? `<p style="margin:16px 0 0;padding:12px 14px;background:#fdf3ef;border-left:3px solid #b4451f;
-         font-size:14px;color:#b4451f;">À arbitrer : ${escape(input.escalationReasons.join(" · "))}</p>`
+    ? emailPanel({
+        bgcolor: "#fdf3ef",
+        margin: "16px 0 0",
+        cell: "border-left:3px solid #b4451f;border-radius:0 6px 6px 0;",
+        body: `<p style="margin:0;font-size:14px;color:#b4451f;">À arbitrer : ${
+          escape(input.escalationReasons.join(" · "))
+        }</p>`,
+      })
     : "";
 
   const suggestion = input.clientSuggestion
     ? `<p style="margin:16px 0 0;font-size:13px;color:#8a8a8a;">Sa proposition</p>
-       <p style="margin:4px 0 0;padding:12px 14px;background:#f4f8f5;border-radius:6px;
-          font-size:15px;line-height:1.6;white-space:pre-wrap;">${escape(input.clientSuggestion)}</p>`
+       ${emailPanel({
+         bgcolor: "#f4f8f5",
+         body: `<p style="margin:0;font-size:15px;line-height:1.6;white-space:pre-wrap;">${
+           escape(input.clientSuggestion)
+         }</p>`,
+       })}`
     : "";
 
-  return `<!doctype html>
-<html lang="fr"><body style="margin:0;padding:24px;background:#fafaf9;
-  font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;color:#111;">
-  <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e4e4e4;
-       border-radius:10px;padding:28px;">
-    <p style="margin:0 0 20px;font-size:20px;font-weight:700;letter-spacing:-0.02em;">lyftt.</p>
-
+  return emailShell(`${emailWordmark()}
     <h1 style="margin:0 0 6px;font-size:18px;line-height:1.4;">
       ${escape(isWish(input)
         ? `${input.clientName} a une envie pour la semaine prochaine`
@@ -192,25 +197,22 @@ export function buildHtmlBody(input: TicketEmailInput): string {
     <p style="margin:20px 0 0;font-size:13px;color:#8a8a8a;">${
       isWish(input) ? "Ce qu&rsquo;il aimerait" : "Ce que dit le client"
     }</p>
-    <p style="margin:4px 0 0;padding:12px 14px;background:#fafaf9;border-radius:6px;
-       font-size:15px;line-height:1.6;white-space:pre-wrap;">${escape(input.description)}</p>
+    ${emailPanel({
+      bgcolor: "#fafaf9",
+      body: `<p style="margin:0;font-size:15px;line-height:1.6;white-space:pre-wrap;">${
+        escape(input.description)
+      }</p>`,
+    })}
 
     ${suggestion}
     ${escalation}
 
-    <p style="margin:24px 0 0;">
-      <a href="${escape(input.ticketUrl)}" style="display:inline-block;background:#111;color:#fff;
-         text-decoration:none;padding:11px 20px;border-radius:6px;font-size:14px;font-weight:500;">
-        ${isWish(input) ? "Voir l&rsquo;envie" : "Traiter la demande"}
-      </a>
-    </p>
+    ${emailAction(escape(input.ticketUrl), isWish(input) ? "Voir l&rsquo;envie" : "Traiter la demande")}
 
     <p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #e4e4e4;
        font-size:12px;color:#8a8a8a;">
       Alerte automatique — module de validation client.
-    </p>
-  </div>
-</body></html>`;
+    </p>`);
 }
 
 function row(label: string, value: string): string {

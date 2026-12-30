@@ -1,3 +1,4 @@
+import { emailAction, emailPanel, emailShell, emailWordmark } from "./email-html";
 import { escape } from "./ticket-email";
 
 /**
@@ -135,17 +136,24 @@ function missingBlock(input: EditorialWatchInput): string {
   const missing = input.missingCities ?? [];
   if (missing.length === 0) return "";
   const url = escape(input.localEventsUrl ?? `${input.homeUrl}/evenements-locaux`);
+  // Les pastilles gardent leur `<span>` : leur gris est si clair que le texte
+  // reste lisible même sans aplat. La bordure, elle, dessine la pastille dans
+  // les messageries qui mangent la couleur de fond.
   const chips = missing
     .map(
       (city) =>
-        `<span style="display:inline-block;background:#f4f4f3;border-radius:999px;
-          padding:4px 10px;margin:0 6px 6px 0;font-size:13px;">${escape(city.label)}
+        `<span style="display:inline-block;background:#f4f4f3;border:1px solid #e4e4e3;
+          border-radius:999px;padding:4px 10px;margin:0 6px 6px 0;font-size:13px;">${escape(city.label)}
           <span style="color:#8a8a8a;">${escape(`${city.clientCount} dossier${city.clientCount > 1 ? "s" : ""}`)}</span></span>`,
     )
     .join("");
 
-  return `<div style="margin:24px 0 0;padding:16px;background:#fffbf5;border:1px solid #f2e3cd;border-radius:8px;">
-    <p style="margin:0 0 8px;font-size:14px;font-weight:600;">Rien de prévu localement dans ces villes</p>
+  return emailPanel({
+    bgcolor: "#fffbf5",
+    margin: "24px 0 0",
+    padding: "16px",
+    cell: "border:1px solid #f2e3cd;border-radius:8px;",
+    body: `<p style="margin:0 0 8px;font-size:14px;font-weight:600;">Rien de prévu localement dans ces villes</p>
     <p style="margin:0 0 10px;font-size:13px;color:#8a8a8a;">
       Sur les deux prochains mois. Une brocante, un marché, un festival, un match : ça se cherche
       une fois par mois, et aucun calcul ne le fera à votre place.
@@ -153,20 +161,15 @@ function missingBlock(input: EditorialWatchInput): string {
     <div>${chips}</div>
     <p style="margin:10px 0 0;font-size:13px;">
       <a href="${url}" style="color:#0b63ad;">Ajouter un événement local</a>
-    </p>
-  </div>`;
+    </p>`,
+  });
 }
 
 export function buildEditorialWatchHtml(input: EditorialWatchInput): string {
   const url = escape(input.homeUrl);
   const waiting = watchWaitingCount(input);
 
-  return `<!doctype html>
-<html lang="fr"><body style="margin:0;padding:24px;background:#fafaf9;
-  font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;color:#111;">
-  <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e4e4e4;
-       border-radius:10px;padding:28px;">
-    <p style="margin:0 0 20px;font-size:20px;font-weight:700;letter-spacing:-0.02em;">lyftt.</p>
+  return emailShell(`${emailWordmark()}
 
     <h1 style="margin:0 0 6px;font-size:18px;line-height:1.4;">
       ${escape(input.events.length === 0
@@ -187,17 +190,11 @@ export function buildEditorialWatchHtml(input: EditorialWatchInput): string {
 
     ${missingBlock(input)}
 
-    <p style="margin:24px 0 0;">
-      <a href="${url}" style="display:inline-block;background:#111;color:#fff;
-         text-decoration:none;padding:11px 20px;border-radius:6px;font-size:14px;font-weight:500;">
-        Ouvrir l’accueil
-      </a>
-    </p>
+    ${emailAction(url, "Ouvrir l’accueil")}
 
     <p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #e4e4e4;
        font-size:12px;color:#8a8a8a;">
       Veille automatique du 1er et du 16 — un mois d’avance sur le calendrier commercial.
     </p>
-  </div>
-</body></html>`;
+`);
 }

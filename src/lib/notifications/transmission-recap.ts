@@ -1,3 +1,4 @@
+import { emailPanel, emailShell, emailWordmark } from "./email-html";
 import { escape } from "./ticket-email";
 
 /**
@@ -79,19 +80,18 @@ export function buildRecapText(input: RecapEmailInput): string {
 }
 
 export function buildRecapHtml(input: RecapEmailInput): string {
-  const menu = input.menu
-    ? `<p style="margin:4px 0 0;padding:14px 16px;background:#fafaf9;border-radius:6px;
-         font-size:15px;line-height:1.7;white-space:pre-wrap;">${escape(input.menu)}</p>`
-    : `<p style="margin:4px 0 0;padding:14px 16px;background:#fafaf9;border-radius:6px;
-         font-size:15px;line-height:1.7;font-style:italic;color:#8a8a8a;">${escape(MENU_ABSENT)}</p>`;
+  const menu = emailPanel({
+    bgcolor: "#fafaf9",
+    padding: "14px 16px",
+    body: input.menu
+      ? `<p style="margin:0;font-size:15px;line-height:1.7;white-space:pre-wrap;">${escape(input.menu)}</p>`
+      : `<p style="margin:0;font-size:15px;line-height:1.7;font-style:italic;color:#8a8a8a;">${
+          escape(MENU_ABSENT)
+        }</p>`,
+  });
 
 
-  return `<!doctype html>
-<html lang="fr"><body style="margin:0;padding:24px;background:#fafaf9;
-  font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;color:#111;">
-  <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e4e4e4;
-       border-radius:10px;padding:28px;">
-    <p style="margin:0 0 20px;font-size:20px;font-weight:700;letter-spacing:-0.02em;">lyftt.</p>
+  return emailShell(`${emailWordmark()}
 
     <h1 style="margin:0 0 6px;font-size:18px;line-height:1.4;">${escape(salutation(input))}</h1>
     <p style="margin:0 0 20px;font-size:15px;line-height:1.6;">
@@ -114,6 +114,5 @@ export function buildRecapHtml(input: RecapEmailInput): string {
       <strong>${escape(input.chefDeProjet)}</strong><br>
       <span style="font-size:13px;color:#8a8a8a;">${escape(SIGNATURE_ROLE)}</span>
     </p>
-  </div>
-</body></html>`;
+`);
 }
