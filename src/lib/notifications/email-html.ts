@@ -96,7 +96,7 @@ export function emailFallbackLink(href: string, options: { margin?: string } = {
   const margin = options.margin ?? "12px 0 0";
 
   return `<p style="margin:${margin};font-size:12px;line-height:1.5;color:#8a8a8a;">
-      Le bouton ne s’ouvre pas&#8239;? Copiez ce lien&#8239;:
+      Le bouton ne s’ouvre pas&#160;? Copiez ce lien&#160;:
       <a href="${href}" style="color:#8a8a8a;">${href}</a>
     </p>`;
 }
