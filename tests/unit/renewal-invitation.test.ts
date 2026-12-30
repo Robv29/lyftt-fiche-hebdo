@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { RENEWAL_BOOKING_URL, RENEWAL_DURATION_LABEL } from "@/lib/domain/renewal";
 import {
   buildRenewalHtml,
   buildRenewalSubject,
@@ -19,21 +20,20 @@ const input: RenewalEmailInput = {
   clientNames: ["Muratet"],
   firstName: "Jean",
   endsOn: "2027-02-28",
-  bookingUrl: "https://cal.com/theo-simbert-ffrr2b/agence-lyftt-bilan-mensuel",
 };
 
 describe("objet de l'invitation de reconduction", () => {
-  it("nomme le dossier et le coût d'un oui : vingt minutes", () => {
-    expect(buildRenewalSubject(input)).toBe("Muratet — vingt minutes pour la suite");
+  it("nomme le dossier et le coût d'un oui : la durée du rendez-vous", () => {
+    expect(buildRenewalSubject(input)).toBe("Muratet — quinze minutes pour la suite");
   });
 
   it("réunit les dossiers d'un même contact", () => {
     expect(buildRenewalSubject({ ...input, clientNames: ["Muratet", "Bellac", "Oradour"] }))
-      .toBe("Muratet, Bellac et Oradour — vingt minutes pour la suite");
+      .toBe("Muratet, Bellac et Oradour — quinze minutes pour la suite");
   });
 
   it("tient sans nom de dossier", () => {
-    expect(buildRenewalSubject({ ...input, clientNames: [] })).toBe("Vingt minutes pour la suite");
+    expect(buildRenewalSubject({ ...input, clientNames: [] })).toBe("Quinze minutes pour la suite");
   });
 
   it("ne range pas le message au rayon administratif", () => {
@@ -48,9 +48,8 @@ describe("corps de l'invitation de reconduction", () => {
   });
 
   it("ne fait aucun bilan de ce qui a été livré", () => {
-    // L'adresse de réservation est hors sujet ici : elle pointe aujourd'hui
-    // vers l'événement « bilan mensuel », faute d'un créneau de reconduction
-    // dédié. C'est la prose du message qui ne doit rien bilanter.
+    // L'adresse de réservation est hors sujet ici : c'est la prose du message
+    // qui ne doit rien bilanter.
     const prose = (body: string) => body.replace(/https?:\/\/\S+/g, "");
     for (const body of [buildRenewalText(input), buildRenewalHtml(input)]) {
       expect(prose(body)).not.toMatch(/bilan|publications? livrée?s?|ce qui a été fait|retard|manqué/i);
@@ -61,10 +60,26 @@ describe("corps de l'invitation de reconduction", () => {
     expect(buildRenewalText(input)).toContain("Que vous signiez ou non.");
   });
 
+  it("annonce partout la durée de l'événement Cal.com, jamais une autre", () => {
+    const bodies = [buildRenewalSubject(input), buildRenewalText(input), buildRenewalHtml(input)];
+    for (const body of bodies) {
+      expect(body.toLowerCase()).toContain(RENEWAL_DURATION_LABEL);
+      // Une durée écrite en dur finirait par mentir le jour où l'événement change.
+      expect(body).not.toMatch(/vingt minutes|20 min|30 min|une demi-heure/i);
+    }
+  });
+
+  it("réserve sur l'événement de reconduction, sans qu'on ait à le passer", () => {
+    expect(buildRenewalText(input)).toContain(RENEWAL_BOOKING_URL);
+    expect(buildRenewalHtml(input)).toContain(RENEWAL_BOOKING_URL);
+    expect(buildRenewalText({ ...input, bookingUrl: "https://cal.com/autre/creneau" }))
+      .toContain("https://cal.com/autre/creneau");
+  });
+
   it("n'ouvre qu'un seul chemin : le créneau", () => {
     const html = buildRenewalHtml(input);
     const links = html.match(/href="[^"]+"/g) ?? [];
-    expect(new Set(links)).toEqual(new Set([`href="${input.bookingUrl}"`]));
+    expect(new Set(links)).toEqual(new Set([`href="${RENEWAL_BOOKING_URL}"`]));
     // Le bouton, puis le lien de secours sous lui.
     expect(links).toHaveLength(2);
   });
@@ -75,9 +90,9 @@ describe("corps de l'invitation de reconduction", () => {
       .toContain("sur les douze mois qui viennent");
   });
 
-  it("signe Théo par défaut, un autre nom si on le passe", () => {
-    expect(buildRenewalText(input)).toContain("Théo");
-    expect(buildRenewalText({ ...input, senderName: "Robin" })).toContain("Robin");
+  it("signe Robin par défaut, un autre nom si on le passe", () => {
+    expect(buildRenewalText(input)).toContain("Robin");
+    expect(buildRenewalText({ ...input, senderName: "Théo" })).toContain("Théo");
   });
 
   it("salue sans prénom quand le contact n'en a pas", () => {

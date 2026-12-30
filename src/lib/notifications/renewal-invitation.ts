@@ -1,3 +1,4 @@
+import { RENEWAL_BOOKING_URL, RENEWAL_DURATION_LABEL } from "@/lib/domain/renewal";
 import { emailAction, emailShell, emailWordmark } from "./email-html";
 import { escape } from "./ticket-email";
 
@@ -32,9 +33,9 @@ import { escape } from "./ticket-email";
 const NBSP = " ";
 
 const SIGNATURE = "Lyftt";
-const DEFAULT_SENDER = "Théo";
+const DEFAULT_SENDER = "Robin";
 const DEFAULT_HORIZON = "six mois";
-const CTA_LABEL = "Réserver vos vingt minutes";
+const CTA_LABEL = `Réserver vos ${RENEWAL_DURATION_LABEL}`;
 
 export interface RenewalEmailInput {
   /** Dossiers portés par ce contact : presque toujours un seul. */
@@ -42,12 +43,12 @@ export interface RenewalEmailInput {
   firstName: string | null;
   /** Dernier jour de l'accompagnement, en ISO (« 2027-02-28 »). */
   endsOn: string;
-  /** Ce que couvre la reconduction, en toutes lettres. Défaut : « six mois ». */
+  /** Durée que couvre la reconduction, en toutes lettres : « six mois », « douze mois ». */
   horizonLabel?: string;
-  /** Qui signe le message. Défaut : « Théo ». */
+  /** Qui signe le message, et qui reçoit au rendez-vous. Défaut : « Robin ». */
   senderName?: string;
-  /** Lien de réservation Cal.com. */
-  bookingUrl: string;
+  /** Lien de réservation. Défaut : l'événement « EN ROUTE POUR 2027 ». */
+  bookingUrl?: string;
 }
 
 const dayLabel = new Intl.DateTimeFormat("fr-FR", {
@@ -61,6 +62,10 @@ function endDay(input: RenewalEmailInput): string {
 
 function horizon(input: RenewalEmailInput): string {
   return input.horizonLabel?.trim() || DEFAULT_HORIZON;
+}
+
+function booking(input: RenewalEmailInput): string {
+  return input.bookingUrl?.trim() || RENEWAL_BOOKING_URL;
 }
 
 function sender(input: RenewalEmailInput): string {
@@ -89,7 +94,10 @@ function salutation(input: RenewalEmailInput): string {
  */
 export function buildRenewalSubject(input: RenewalEmailInput): string {
   const clients = joinNames(input.clientNames);
-  return clients ? `${clients} — vingt minutes pour la suite` : "Vingt minutes pour la suite";
+  const duration = RENEWAL_DURATION_LABEL;
+  return clients
+    ? `${clients} — ${duration} pour la suite`
+    : `${duration.charAt(0).toUpperCase()}${duration.slice(1)} pour la suite`;
 }
 
 function deadline(input: RenewalEmailInput): string {
@@ -102,10 +110,10 @@ function question(input: RenewalEmailInput): string {
     + " y répond encore.";
 }
 
-const PROMISE = `Donnons-nous vingt minutes. Vous repartez avec un plan clair${NBSP}: les objectifs,`
+const PROMISE = `Donnons-nous ${RENEWAL_DURATION_LABEL}. Vous repartez avec un plan clair${NBSP}: les objectifs,`
   + " le rythme, les formats, le budget en face. Que vous signiez ou non.";
 
-const INVITATION = `Réserver vos vingt minutes${NBSP}:`;
+const INVITATION = `${CTA_LABEL}${NBSP}:`;
 
 const POSTSCRIPT = `Rien ne vous va dans l’agenda${NBSP}? Répondez «${NBSP}appelez-moi${NBSP}»`
   + " et je m’occupe du reste.";
@@ -122,7 +130,7 @@ export function buildRenewalText(input: RenewalEmailInput): string {
     PROMISE,
     "",
     INVITATION,
-    input.bookingUrl,
+    booking(input),
     "",
     sender(input),
     SIGNATURE,
@@ -132,7 +140,7 @@ export function buildRenewalText(input: RenewalEmailInput): string {
 }
 
 export function buildRenewalHtml(input: RenewalEmailInput): string {
-  const url = escape(input.bookingUrl);
+  const url = escape(booking(input));
 
   return emailShell(`${emailWordmark()}
 
