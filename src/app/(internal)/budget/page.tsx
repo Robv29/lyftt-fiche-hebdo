@@ -232,7 +232,7 @@ export default async function BudgetPage() {
                         <h3 className="truncate font-semibold">{client.name}</h3>
                         <p className="mt-1 flex flex-wrap items-center gap-2">
                           <span className="badge bg-[#e8f2ff] text-[#0b5e9f]">{BILLING_MODE_LABELS[mode]}</span>
-                          {toInvoice > 0 && <span className="badge bg-[#fff4e5] text-[#8a5700]">{toInvoice} à facturer</span>}
+                          {toInvoice > 0 && <span className="badge bg-[#fcedf0] text-[#8f2230]">{toInvoice} à facturer</span>}
                         </p>
                         <p className="mt-1 text-xs text-ink-faint">
                           {client.contract_end_date
@@ -268,7 +268,7 @@ export default async function BudgetPage() {
                     </div>
 
                     {worst && (
-                      <p className={`mt-3 rounded-xl px-3 py-2 text-[11px] leading-relaxed ${worst.level === "reliquat" ? "bg-[#fff4e5] text-[#8a5700]" : "bg-state-changes/10 text-state-changes-ink"}`}>
+                      <p className={`mt-3 rounded-xl px-3 py-2 text-[11px] leading-relaxed ${worst.level === "reliquat" ? "bg-[#fcedf0] text-[#8f2230]" : "bg-state-changes/10 text-state-changes-ink"}`}>
                         {worst.title}
                       </p>
                     )}
@@ -299,7 +299,7 @@ export default async function BudgetPage() {
                     : ribMissing
                     ? <span className="badge shrink-0 bg-state-changes/10 text-state-changes-ink">RIB manquant</span>
                     : toInvoice > 0
-                      ? <span className="badge shrink-0 bg-[#fff4e5] text-[#8a5700]">{toInvoice} à facturer</span>
+                      ? <span className="badge shrink-0 bg-[#fcedf0] text-[#8f2230]">{toInvoice} à facturer</span>
                       : <span className="badge shrink-0 bg-canvas text-ink-faint">À jour</span>}
                 </Link>
               </li>

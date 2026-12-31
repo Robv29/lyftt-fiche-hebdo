@@ -24,7 +24,7 @@ export interface ContentBucketDefinition {
  * étiquette.
  */
 export const CONTENT_BUCKETS: readonly ContentBucketDefinition[] = [
-  { key: "photo", label: "Photos", formats: ["photo"], icon: "photo", bg: "#fff4e0", text: "#a15c00", accent: "#f5a524" },
+  { key: "photo", label: "Photos", formats: ["photo"], icon: "photo", bg: "#fbecef", text: "#972835", accent: "#c0495b" },
   { key: "video", label: "Vidéos", formats: ["video", "reels"], icon: "video", bg: "#f1eaff", text: "#6d28d9", accent: "#8b5cf6" },
   { key: "visuel", label: "Visuels", formats: ["visuel", "carrousel"], icon: "layers", bg: "#e0f7fa", text: "#0e7490", accent: "#14b8a6" },
   { key: "story", label: "Stories", formats: ["story"], icon: "spark", bg: "#ffe4ef", text: "#be185d", accent: "#ec4899" },

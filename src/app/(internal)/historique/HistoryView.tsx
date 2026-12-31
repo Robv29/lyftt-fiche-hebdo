@@ -18,7 +18,7 @@ const EVENT_TONES: Record<HistoryEventKind, { dot: string; chip: string }> = {
   sheet_sent: { dot: "#1176d3", chip: "bg-[#e8f2ff] text-[#0b5e9f]" },
   sheet_resent: { dot: "#6d28d9", chip: "bg-[#f1eaff] text-[#6d28d9]" },
   reminder: { dot: "#e5484d", chip: "bg-[#ffedef] text-[#ce3540]" },
-  client_feedback: { dot: "#f5a524", chip: "bg-[#fff4e0] text-[#a15c00]" },
+  client_feedback: { dot: "#c0495b", chip: "bg-[#fbecef] text-[#972835]" },
   feedback_resolved: { dot: "#14b8a6", chip: "bg-[#e0f7fa] text-[#0e7490]" },
   special_request: { dot: "#ec4899", chip: "bg-[#ffe4ef] text-[#be185d]" },
   // Une envie n'est pas un reproche : couleur à part, ni rouge ni rose.
@@ -27,7 +27,7 @@ const EVENT_TONES: Record<HistoryEventKind, { dot: string; chip: string }> = {
   production_delivered: { dot: "#0e7490", chip: "bg-[#e0f7fa] text-[#0e7490]" },
   approved: { dot: "#128359", chip: "bg-[#e8f8f1] text-[#128359]" },
   // Couleur à part : une validation faite à la place du client doit sauter aux yeux.
-  staff_validated: { dot: "#b45309", chip: "bg-[#fff4e0] text-[#8a5700]" },
+  staff_validated: { dot: "#a32f3d", chip: "bg-[#fbecef] text-[#8f2230]" },
   published: { dot: "#64748b", chip: "bg-[#eef1f6] text-[#475569]" },
   // Le suivi mensuel a sa propre teinte : ce n'est ni un envoi, ni une production.
   tracking_report: { dot: "#0f766e", chip: "bg-[#e6f6f3] text-[#0f766e]" },
@@ -56,7 +56,7 @@ const VERDICT_LABELS: Record<Verdict, string> = {
 const VERDICT_CHIPS: Record<Verdict, string> = {
   clean: "bg-[#e8f8f1] text-[#128359]",
   lyftt: "bg-[#ffedef] text-[#ce3540]",
-  client: "bg-[#fff4e0] text-[#a15c00]",
+  client: "bg-[#fbecef] text-[#972835]",
 };
 
 /** Une semaine peut relever des deux côtés à la fois : elle n'a pas à choisir. */
@@ -216,7 +216,7 @@ export function HistoryView({ weeks, clientName }: { weeks: WeekHistory[]; clien
                       </p>
                     )}
                     {week.assessment.client.length > 0 && (
-                      <p className="text-[#a15c00]">
+                      <p className="text-[#972835]">
                         <strong className="font-semibold">Côté client :</strong> {week.assessment.client.join(", ")}
                       </p>
                     )}

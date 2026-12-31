@@ -190,7 +190,7 @@ function TicketCard({ ticket, canValidate }: { ticket: TicketCorrectionRow; canV
           </p>
         ) : awaitingValidation ? (
           <div className="space-y-3">
-            <span className="badge bg-[#fff4e5] text-[#8a5700]">En attente de validation</span>
+            <span className="badge bg-[#fcedf0] text-[#8f2230]">En attente de validation</span>
             {canValidate ? (
               <>
                 <p className="text-xs leading-relaxed text-ink-faint">

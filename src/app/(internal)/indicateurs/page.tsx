@@ -379,7 +379,7 @@ function ClientsView({ data }: { data:MetricsData }) {
       <section className="insights-client-panel insights-card">
         <div className="insights-panel-heading"><div><p className="eyebrow">Concentration des retours</p><h2 className="mt-1 text-lg font-semibold">Corrections par client</h2><p className="mt-1 text-xs text-ink-soft">Classement par volume de demandes, sans notation de performance individuelle.</p></div><span className="insights-soft-badge">7 premiers clients</span></div>
         {data.clientEntries.length
-          ? <div className="insights-client-bars">{data.clientEntries.map(([name,count],index)=><BarRow key={name} label={name} value={count} max={data.clientEntries[0]?.[1] ?? 1} color={index < 2 && count > 2 ? "#ef9c50" : `linear-gradient(90deg,#1b87dd,#34c5bb)`}/>)}</div>
+          ? <div className="insights-client-bars">{data.clientEntries.map(([name,count],index)=><BarRow key={name} label={name} value={count} max={data.clientEntries[0]?.[1] ?? 1} color={index < 2 && count > 2 ? "#a3374a" : `linear-gradient(90deg,#1b87dd,#34c5bb)`}/>)}</div>
           : <EmptyMetric text="Aucune correction sur cette période."/>}
       </section>
     </div>

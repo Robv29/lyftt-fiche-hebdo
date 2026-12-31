@@ -30,7 +30,7 @@ import { useMeetingLive } from "./MeetingLive";
  * phrase. Trois boutons plutôt qu'une liste déroulante : on les touche en
  * parlant, sans quitter la liste des yeux. Les trois couleurs viennent de
  * l'échelle unique (`meeting-signal.ts`), et chaque bouton porte son mot : la
- * teinte ambre était jusqu'ici codée en dur faute de jeton, et l'état ne se
+ * teinte d'échéance était jusqu'ici codée en dur faute de jeton, et l'état ne se
  * disait que par la couleur.
  *
  * **Le verdict retient de nouveau la clôture**, et chaque client en reçoit un.

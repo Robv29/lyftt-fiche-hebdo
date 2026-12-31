@@ -52,7 +52,7 @@ export function VisualsValidation({
   if (state === "no_files") return null;
 
   if (state === "missing") {
-    return <span className="badge bg-[#fff7e6] text-[#8a5700]">Fichiers : {filesMissing} à déposer</span>;
+    return <span className="badge bg-[#fcf1f3] text-[#8f2230]">Fichiers : {filesMissing} à déposer</span>;
   }
 
   if (state === "validated") {

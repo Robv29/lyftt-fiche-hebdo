@@ -304,8 +304,8 @@ export function healthActions(health: HealthScore, target: number = HEALTH_TARGE
  * Entre l'objectif et ce seuil, l'écart se rattrape en quelques gestes ; en
  * deçà, près d'un tiers de la note manque et ce n'est plus un détail à
  * surveiller. Le seuil vit ici plutôt que dans un écran : sans lui, chaque
- * écran choisirait sa couleur, et l'accueil pourrait dire « orange » là où
- * Indicateurs dirait « rouge ».
+ * écran choisirait son seuil, et l'accueil pourrait dire « à surveiller » là
+ * où Indicateurs dirait « en alerte ».
  */
 export const HEALTH_ALERT = 70;
 

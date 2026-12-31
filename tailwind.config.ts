@@ -21,7 +21,7 @@ export default {
           pending: "#667085",
           approved: "#16a36a",
           changes: "#e5484d",
-          progress: "#b76200",
+          progress: "#a8333f",
           /*
            * Les mêmes couleurs, assombries pour **porter du texte**.
            *
@@ -34,7 +34,7 @@ export default {
            */
           "approved-ink": "#0e7a4f",
           "changes-ink": "#cc2a30",
-          "progress-ink": "#a35800",
+          "progress-ink": "#972835",
         },
       },
       fontFamily: {

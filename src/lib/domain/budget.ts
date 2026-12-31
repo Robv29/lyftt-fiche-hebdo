@@ -1025,7 +1025,7 @@ export interface ManagementMonthUpdate {
 /*
  * Un dépassement est une erreur à corriger : rouge. Un reliquat est un manque
  * à gagner, ennuyeux mais sans rien de cassé, et il reste du temps pour le
- * rattraper : orange.
+ * rattraper : rouge sourd.
  */
 export type BudgetAlertLevel = "critique" | "attention" | "reliquat" | "info";
 

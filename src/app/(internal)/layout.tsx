@@ -434,7 +434,8 @@ export default async function InternalLayout({
    * compte un écran que la RLS lui ferme. Recompter les règles ici en aurait
    * fait une seconde vérité, qui aurait divergé au premier ajout d'écran.
    *
-   * Les deux teintes comptent pour une. La distinction rouge / orange dit
+   * Les deux teintes comptent pour une. La distinction rouge vif / rouge
+   * sourd dit
    * l'urgence, pas l'existence : sur un compteur unique, les séparer
    * obligerait à lire deux chiffres pour savoir s'il se passe quelque chose.
    * La teinte la plus grave reste visible sur l'entrée elle-même.

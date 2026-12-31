@@ -1,17 +1,17 @@
 /**
- * L'échelle d'état : **rouge, orange, vert, gris — déclarés une fois**.
+ * L'échelle d'état : **rouge vif, rouge sourd, vert, gris — déclarés une fois**.
  *
  * Le propriétaire a demandé de la couleur partout où il y a un état : verdict
  * d'un client, complétude d'un brief, action en retard, fiche en retard. Avant
  * ce module, quatre endroits la redécidaient chacun à sa façon — les styles de
  * verdict de la revue client, le même barème réécrit en ternaire pour la
  * lecture seule, la pastille bicolore de l'étape 3, celle du brief —, et l'un
- * d'eux codait l'ambre en dur (`#9a5708`) faute de jeton. Résultat : « aucun
+ * d'eux codait la teinte d'échéance en dur (`#972835`) faute de jeton. Résultat : « aucun
  * tournage » s'affichait en vert, c'est-à-dire « briefs faits ».
  *
  * Donc : **une échelle, quatre niveaux, un seul fichier**. Les couleurs sont
  * les jetons déjà déclarés dans `tailwind.config.ts` — `state.approved`,
- * `state.progress` (l'orange qui existait et ne servait nulle part),
+ * `state.progress` (la teinte d'échéance qui existait et ne servait nulle part),
  * `state.changes`, `state.pending`. Aucune teinte nouvelle n'est inventée ici.
  *
  * **Un état ne se dit jamais par la seule couleur.** Chaque niveau porte un
@@ -100,10 +100,10 @@ export function signalStyle(level: SignalLevel): SignalStyle {
 /**
  * Un compte de choses à traiter, en niveau.
  *
- * Zéro est vert, et au-delà c'est orange puis rouge : `alertAt` dit où le
+ * Zéro est vert, et au-delà c'est rouge sourd puis rouge vif : `alertAt` dit où le
  * nombre cesse d'être un détail. Un seul barème pour les actions en retard,
  * les fiches jamais envoyées et les publications non confirmées — sinon
- * « 2 » serait orange ici et rouge trois cartes plus bas.
+ * « 2 » serait rouge sourd ici et rouge vif trois cartes plus bas.
  */
 export function countSignal(count: number, alertAt = 1): SignalLevel {
   if (count <= 0) return "ok";

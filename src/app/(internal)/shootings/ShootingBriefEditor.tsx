@@ -1076,7 +1076,7 @@ function BriefTree({
               )}
 
               {repeats.length > 0 && (
-                <p className="rounded-xl border border-[#f0c47a] bg-[#fff8ec] px-3 py-2 text-xs leading-relaxed text-[#8a5300]">
+                <p className="rounded-xl border border-[#eabfc6] bg-[#fdf4f6] px-3 py-2 text-xs leading-relaxed text-[#8f2230]">
                   Déjà tourné chez ce client : {repeats.join(", ")}. Ce n’est pas interdit — mais si c’est
                   involontaire, changez d’angle plutôt que de titre.
                 </p>
@@ -1497,7 +1497,7 @@ function StepThemes({
       <Material material={material} onUse={(title) => !readOnly && add({ title })} readOnly={readOnly}/>
 
       {repeats.length > 0 && (
-        <p className="rounded-xl border border-[#f0c47a] bg-[#fff8ec] px-3 py-2 text-[11px] leading-relaxed text-[#8a5300]">
+        <p className="rounded-xl border border-[#eabfc6] bg-[#fdf4f6] px-3 py-2 text-[11px] leading-relaxed text-[#8f2230]">
           Déjà tourné chez ce client : {repeats.join(", ")}. Ce n’est pas interdit — mais si c’est
           involontaire, changez d’angle plutôt que de titre.
         </p>

@@ -112,7 +112,7 @@ function row(event: EditorialWatchEvent): string {
   const right = event.waiting.length === 0
     ? `${event.done} client${event.done > 1 ? "s" : ""} · proposé`
     : `${event.waiting.length} à proposer`;
-  const tone = event.waiting.length === 0 ? "#0f766e" : "#b4451f";
+  const tone = event.waiting.length === 0 ? "#0f766e" : "#a32f3d";
   return `<tr>
     <td style="padding:8px 0;border-bottom:1px solid #f0f0ef;">
       <strong>${escape(event.label)}</strong><br>
@@ -149,10 +149,10 @@ function missingBlock(input: EditorialWatchInput): string {
     .join("");
 
   return emailPanel({
-    bgcolor: "#fffbf5",
+    bgcolor: "#fefafb",
     margin: "24px 0 0",
     padding: "16px",
-    cell: "border:1px solid #f2e3cd;border-radius:8px;",
+    cell: "border:1px solid #f0e0e3;border-radius:8px;",
     body: `<p style="margin:0 0 8px;font-size:14px;font-weight:600;">Rien de prévu localement dans ces villes</p>
     <p style="margin:0 0 10px;font-size:13px;color:#8a8a8a;">
       Sur les deux prochains mois. Une brocante, un marché, un festival, un match : ça se cherche

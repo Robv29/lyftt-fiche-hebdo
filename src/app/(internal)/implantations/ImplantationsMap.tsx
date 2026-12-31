@@ -14,7 +14,7 @@ import { LYFTT_CLIENT_TYPES, type LyfttClientType } from "@/lib/domain/hashtags"
 
 const STATES: ReadonlyArray<{ id: ImplantationState; label: string; color: string }> = [
   { id: "active", label: "En gestion", color: "#16a36a" },
-  { id: "paused", label: "En pause", color: "#b76200" },
+  { id: "paused", label: "En pause", color: "#a8333f" },
   { id: "ended", label: "Gestion terminée", color: "#667085" },
   { id: "one_shot", label: "Prestation ponctuelle", color: "#7c5cd6" },
 ];

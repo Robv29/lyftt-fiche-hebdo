@@ -179,7 +179,7 @@ describe("le compteur d'alertes de la vue d'ensemble", () => {
     { href: "/retours", label: "Tickets clients", icon: "message", badge: 4 },
   ];
 
-  it("compte les alertes rouges et oranges ensemble", () => {
+  it("compte les deux teintes d'alerte ensemble", () => {
     expect(countNavAlerts(entries)).toBe(2);
   });
 

@@ -187,7 +187,7 @@ export function PlanningSheetList({
                       <h3 className="truncate text-sm font-semibold">{entry.clientName}</h3>
                       {entry.validated && <span className="badge gap-1 bg-[#e8f8f1] text-state-approved-ink"><Icon name="check" className="h-3 w-3"/>Validée par le client</span>}
                       {!entry.validated && entry.urgent && <span className="badge bg-state-changes/10 text-state-changes-ink">Modification haute</span>}
-                      {!entry.validated && !entry.urgent && entry.percentage < 100 && <span className="badge bg-[#fff7e6] text-[#8a5700]">À compléter</span>}
+                      {!entry.validated && !entry.urgent && entry.percentage < 100 && <span className="badge bg-[#fcf1f3] text-[#8f2230]">À compléter</span>}
                     </div>
                     <p className="mt-1 text-xs text-ink-faint">Semaine {entry.isoWeek} · {entry.periodLabel}</p>
                   </div>

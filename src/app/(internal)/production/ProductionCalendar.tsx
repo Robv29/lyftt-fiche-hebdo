@@ -56,7 +56,7 @@ const STATE_TONES: Record<CalendarState, string> = {
   en_retard: "bg-state-changes/10 text-state-changes-ink",
   demain: "bg-state-progress/10 text-state-progress-ink",
   a_faire: "bg-canvas text-ink-soft",
-  livree: "bg-[#fff4e5] text-[#8a5700]",
+  livree: "bg-[#fcedf0] text-[#8f2230]",
 };
 
 const STATUS_FILTERS: { value: BoardFilters["status"]; label: string }[] = [

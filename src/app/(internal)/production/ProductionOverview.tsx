@@ -171,7 +171,7 @@ export function ProductionOverview({ rows, weekLabel, weekOffset, maxWeekOffset,
                             />
                             {!row.done && (row.deposit.textsMissing === 0
                               ? <span className="badge bg-state-approved/10 text-state-approved-ink">Textes rédigés</span>
-                              : <span className="badge bg-[#fff7e6] text-[#8a5700]">Textes : {row.deposit.textsMissing} à rédiger</span>)}
+                              : <span className="badge bg-[#fcf1f3] text-[#8f2230]">Textes : {row.deposit.textsMissing} à rédiger</span>)}
                           </span>
                         )}
                     </td>

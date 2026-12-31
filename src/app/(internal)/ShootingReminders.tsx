@@ -79,7 +79,7 @@ export function ShootingReminders({ rows }: { rows: ShootingReminderRow[] }) {
           <p className="eyebrow">Forfait shooting</p>
           <h2 className="mt-1 font-semibold">Vos prochains shootings à planifier</h2>
         </div>
-        <span className="badge bg-[#fff4e5] text-[#8a5700]">{rows.length}</span>
+        <span className="badge bg-[#fcedf0] text-[#8f2230]">{rows.length}</span>
       </div>
       <ul className="divide-y divide-line">
         {rows.map((row) => <ShootingRow key={row.clientId} row={row}/>)}
@@ -149,7 +149,7 @@ function ShootingRow({ row }: { row: ShootingReminderRow }) {
             </button>
           </div>
         ) : (
-          <span className={`badge ${row.overdue ? "bg-state-changes/10 text-state-changes-ink" : "bg-[#fff4e5] text-[#8a5700]"}`}>
+          <span className={`badge ${row.overdue ? "bg-state-changes/10 text-state-changes-ink" : "bg-[#fcedf0] text-[#8f2230]"}`}>
             {row.overdue ? "En retard" : "À caler"} · {formatShortDay(row.dueOn)}
           </span>
         )}

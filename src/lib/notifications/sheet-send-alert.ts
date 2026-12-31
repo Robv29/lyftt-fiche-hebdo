@@ -96,7 +96,7 @@ export function buildSheetSendAlertText(input: SheetSendAlertInput): string {
 function row(sheet: MissingSheet): string {
   return `<tr>
     <td style="padding:6px 0;border-bottom:1px solid #f0f0ef;">${escape(sheet.clientName)}</td>
-    <td style="padding:6px 0;border-bottom:1px solid #f0f0ef;color:#b4451f;
+    <td style="padding:6px 0;border-bottom:1px solid #f0f0ef;color:#a32f3d;
         text-align:right;white-space:nowrap;">${escape(MISSING_REASON_LABELS[sheet.reason])}</td>
   </tr>`;
 }

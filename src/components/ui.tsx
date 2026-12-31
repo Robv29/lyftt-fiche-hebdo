@@ -24,7 +24,7 @@ export function ProgressBar({ value, label, successAt = 100 }: { value: number; 
 }
 
 export function StatusDot({ tone = "neutral", children }: { tone?: "neutral" | "success" | "warning" | "danger" | "info"; children: ReactNode }) {
-  const tones = { neutral:"bg-[#eef1f5] text-[#526175]", success:"bg-[#e8f8f1] text-[#107b54]", warning:"bg-[#fff4e5] text-[#9a5708]", danger:"bg-[#ffedef] text-[#c9323d]", info:"bg-[#e8f2ff] text-[#0b5e9f]" };
+  const tones = { neutral:"bg-[#eef1f5] text-[#526175]", success:"bg-[#e8f8f1] text-[#107b54]", warning:"bg-[#fcedf0] text-[#972835]", danger:"bg-[#ffedef] text-[#c9323d]", info:"bg-[#e8f2ff] text-[#0b5e9f]" };
   return <span className={`badge gap-1.5 ${tones[tone]}`}><i className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true"/>{children}</span>;
 }
 

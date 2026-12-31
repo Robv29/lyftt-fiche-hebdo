@@ -600,7 +600,7 @@ function RequestCard({
   };
 
   const statusBadge = delivered
-    ? <span className="badge bg-[#fff4e5] text-[#8a5700]">En attente de validation</span>
+    ? <span className="badge bg-[#fcedf0] text-[#8f2230]">En attente de validation</span>
     : <span className="badge bg-canvas text-ink-soft">À produire</span>;
 
   // Livré sans aperçu : le fichier appartient au client, il reste dans son équipe.
@@ -625,7 +625,7 @@ function RequestCard({
                   Lecture
                 </span>
               ) : request.status === "a_faire" && !request.assignedToId ? (
-                <span className="badge shrink-0 bg-[#fff4e5] text-[#8a5700]">À confier</span>
+                <span className="badge shrink-0 bg-[#fcedf0] text-[#8f2230]">À confier</span>
               ) : null}
             </div>
             <h3 className="mt-2 text-sm font-semibold leading-snug">{request.title}</h3>

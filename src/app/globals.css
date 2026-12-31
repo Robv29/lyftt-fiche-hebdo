@@ -15,7 +15,15 @@
   --text-muted: #667085;
   --border: #e3e8ef;
   --success: #16a36a;
-  --warning: #b76200;
+  /*
+   * Plus d'orange dans l'application : Robin n'en veut nulle part.
+   *
+   * Le rôle survit à la teinte — une échéance qui approche n'est pas une
+   * décision attendue —, alors les deux niveaux restent distincts dans la même
+   * famille : ce rouge sourd pour l'échéance, le rouge vif de `--danger` pour
+   * ce qui réclame un geste.
+   */
+  --warning: #a8333f;
   --danger: #e5484d;
   --shadow-sm: 0 1px 2px rgba(22, 34, 51, .03), 0 8px 24px rgba(34, 72, 112, .045);
   --shadow-md: 0 18px 48px rgba(34, 72, 112, .09);
@@ -163,15 +171,16 @@
 .nav-item.active { color:#fff; background:rgba(52, 151, 255, .78); box-shadow:inset 0 1px 0 rgba(255,255,255,.18), 0 8px 20px rgba(4,54,99,.18); }
 .nav-icon { width:18px; height:18px; }
 /*
- * Pastille d'échéance : orange, sans chiffre, distincte du compteur rouge qui
+ * Pastille d'échéance : rouge sourd, sans chiffre, distincte du compteur
+ * rouge vif qui
  * dit combien il reste à faire. Ici c'est le « quand » qui presse.
  *
  * `margin-left:auto` la pousse à droite quand elle est seule ; suivie du
  * compteur, elle se range juste avant lui.
  */
-.nav-dot { margin-left:auto; width:9px; height:9px; border-radius:99px; background:#f0862e; box-shadow:0 0 0 3px rgba(240,134,46,.22); }
+.nav-dot { margin-left:auto; width:9px; height:9px; border-radius:99px; background:#c04a5a; box-shadow:0 0 0 3px rgba(192,74,90,.22); }
 /* Décision en attente : rouge, comme le point porté par la ligne qu'elle
-   résume — l'orange, lui, dit une échéance qui approche. */
+   résume — le rouge sourd, lui, dit une échéance qui approche. */
 .nav-dot.nav-dot-decision { background:var(--danger); box-shadow:0 0 0 3px rgba(229,72,77,.22); }
 /* Pastille et compteur ensemble : une seule marge automatique, sinon les
    deux se partagent l'espace libre et la pastille flotte au milieu. */
@@ -295,7 +304,7 @@
 .insights-kpi-progress span { display:block; width:100%; height:100%; transform-origin:left; border-radius:inherit; background:linear-gradient(90deg,var(--kpi-accent,#1b87dd),color-mix(in srgb,var(--kpi-accent,#1b87dd) 52%,#fff)); }
 .insights-tone-info { --kpi-accent:#1b87dd; --kpi-soft:#eaf5ff; --kpi-icon:#e7f3ff; }
 .insights-tone-success { --kpi-accent:#2bb981; --kpi-soft:#e9fbf4; --kpi-icon:#e5f8f0; }
-.insights-tone-warning { --kpi-accent:#e89136; --kpi-soft:#fff4e7; --kpi-icon:#fff0db; }
+.insights-tone-warning { --kpi-accent:#c25a68; --kpi-soft:#fcf0f2; --kpi-icon:#fbe9ed; }
 .insights-tone-danger { --kpi-accent:#df4f5b; --kpi-soft:#fff0f1; --kpi-icon:#ffe9ec; }
 .insights-tone-violet { --kpi-accent:#7768e8; --kpi-soft:#f0edff; --kpi-icon:#eeebff; }
 .insights-overview-bottom { min-height:0; display:grid; gap:14px; }

@@ -33,7 +33,7 @@ type AgencySupabase = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
 export type MetricsTone = "info" | "success" | "warning" | "danger" | "violet";
 
-export const CHART_COLORS = ["#1b87dd", "#34c5bb", "#78d6a3", "#ef9c50", "#e65b67", "#7768e8"];
+export const CHART_COLORS = ["#1b87dd", "#34c5bb", "#78d6a3", "#a3374a", "#e65b67", "#7768e8"];
 
 /**
  * Fenêtre par défaut, en jours.

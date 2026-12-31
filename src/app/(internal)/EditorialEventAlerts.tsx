@@ -46,6 +46,22 @@ export function EditorialEventAlerts({
     0,
   );
 
+  /*
+   * Un événement dont **tous** les clients ont reçu une réponse quitte la
+   * liste.
+   *
+   * Il y restait, badge vert « Tout est décidé » en tête, et rouvrait sur les
+   * mêmes noms. Au bout de deux matins, celui qui a décidé hier ne distingue
+   * plus ce qui l'attend de ce qu'il a déjà tranché, et finit par croire que
+   * ses décisions ne sont pas retenues — c'est exactement ce qui a été
+   * rapporté.
+   *
+   * Masqué, pas effacé : une décision se reprend, et le pli en bas de l'encart
+   * rend chaque événement décidé à un clic.
+   */
+  const open = rows.filter((row) => row.clients.some(isWaiting));
+  const settled = rows.filter((row) => !row.clients.some(isWaiting));
+
   return (
     <section className="section-card">
       <div className="section-card-header">
@@ -61,10 +77,45 @@ export function EditorialEventAlerts({
         Un mois d’avance : le temps de décider, tourner, faire valider et publier plusieurs fois.
         Le message est à relire avant de partir — vous savez, vous, qui ferme en août.
       </p>
-      <ul className="divide-y divide-line">
-        {rows.map((row) => <EventBlock key={`${row.eventId}-${row.eventDate}`} row={row} canPropose={canPropose}/>)}
-      </ul>
+      {open.length > 0 ? (
+        <ul className="divide-y divide-line">
+          {open.map((row) => <EventBlock key={`${row.eventId}-${row.eventDate}`} row={row} canPropose={canPropose}/>)}
+        </ul>
+      ) : (
+        <p className="px-5 pb-4 pt-2 text-xs leading-relaxed text-ink-faint">
+          Chaque client concerné a reçu une réponse sur les événements qui arrivent. Rien à décider.
+        </p>
+      )}
+      {settled.length > 0 && <SettledEvents rows={settled} canPropose={canPropose}/>}
     </section>
+  );
+}
+
+/**
+ * Les événements entièrement décidés, repliés sous la liste.
+ *
+ * Le même geste que les clients écartés, un cran au-dessus : ce qui est tranché
+ * sort du chemin sans sortir de portée.
+ */
+function SettledEvents({ rows, canPropose }: { rows: EventAlertRow[]; canPropose: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="border-t border-line px-5 py-3">
+      <button
+        type="button"
+        className="text-[11px] font-semibold text-ink-faint hover:underline"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+      >
+        {rows.length} événement{rows.length > 1 ? "s" : ""} entièrement décidé{rows.length > 1 ? "s" : ""}
+        {open ? " — masquer" : " — voir"}
+      </button>
+      {open && (
+        <ul className="-mx-5 mt-2 divide-y divide-line border-t border-line">
+          {rows.map((row) => <EventBlock key={`${row.eventId}-${row.eventDate}`} row={row} canPropose={canPropose}/>)}
+        </ul>
+      )}
+    </div>
   );
 }
 

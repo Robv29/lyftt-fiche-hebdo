@@ -200,7 +200,7 @@ function ShootingDatesPlanner({
                   }}
                 />
                 {date >= today && (
-                  <span className={`text-xs ${isWeekend(date) ? "font-semibold text-[#8a5700]" : "text-ink-faint"}`}>
+                  <span className={`text-xs ${isWeekend(date) ? "font-semibold text-[#8f2230]" : "text-ink-faint"}`}>
                     {formatDay(date)}{isWeekend(date) ? " · week-end" : ""}
                   </span>
                 )}

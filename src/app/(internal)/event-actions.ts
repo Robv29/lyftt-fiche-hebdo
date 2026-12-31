@@ -87,19 +87,26 @@ export async function dismissEventProposal(input: unknown): Promise<{ ok: boolea
 
   const supabase = await createSupabaseServerClient();
   /*
-   * `ignoreDuplicates` : si une trace existe déjà — le message a été copié —
-   * elle n'est pas écrasée. On n'efface pas une copie réelle par un clic.
+   * Fusion, et non `ignoreDuplicates`.
+   *
+   * Avec `ignoreDuplicates`, la décision ne s'inscrivait que sur une ligne
+   * vierge : un client déjà copié restait dans la liste, et l'écran répondait
+   * quand même « enregistré ». C'est ce qui a été rapporté — on écarte, et le
+   * lendemain le même nom revient.
+   *
+   * `copied_at` n'est pas dans la charge utile, donc la fusion n'y touche pas :
+   * une copie réelle garde sa date. Sur une ligne nouvelle, la colonne reste
+   * vide — sa valeur par défaut a été retirée pour ça.
    */
   const { error } = await supabase.from("client_event_proposals").upsert(
     {
       client_id: parsed.data.clientId,
       event_id: parsed.data.eventId,
       event_date: parsed.data.eventDate,
-      copied_at: null,
       dismissed_at: new Date().toISOString(),
       dismissed_by: profile.id,
     },
-    { onConflict: "client_id,event_id,event_date", ignoreDuplicates: true },
+    { onConflict: "client_id,event_id,event_date" },
   );
   if (error) return { ok: false, message: "Décision non enregistrée." };
 
@@ -110,8 +117,8 @@ export async function dismissEventProposal(input: unknown): Promise<{ ok: boolea
 /**
  * Remettre la proposition dans la liste.
  *
- * On ne supprime que les lignes écartées : une trace de copie reste une trace
- * de copie, même si quelqu'un se trompe de bouton.
+ * On n'annule que la décision « ne pas envoyer » : une trace de copie reste une
+ * trace de copie, même si quelqu'un se trompe de bouton.
  */
 export async function restoreEventProposal(input: unknown): Promise<{ ok: boolean; message?: string }> {
   const profile = await getCurrentProfile();
@@ -121,14 +128,33 @@ export async function restoreEventProposal(input: unknown): Promise<{ ok: boolea
   if (!parsed.success) return { ok: false, message: "Demande invalide." };
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase
-    .from("client_event_proposals")
-    .delete()
-    .eq("client_id", parsed.data.clientId)
-    .eq("event_id", parsed.data.eventId)
-    .eq("event_date", parsed.data.eventDate)
-    .is("copied_at", null);
-  if (error) return { ok: false, message: "Décision non annulée." };
+  const { clientId, eventId: event, eventDate } = parsed.data;
+
+  /*
+   * Deux cas, parce que la ligne peut porter les deux traces.
+   *
+   * Jamais copiée : elle n'existe que pour dire « ne pas envoyer », on
+   * l'efface. Déjà copiée : on retire la seule décision qu'on annule, et la
+   * date de copie reste. L'ancienne version ne traitait que le premier cas et
+   * répondait « annulé » dans le second sans rien changer.
+   */
+  const [{ error: deleteError }, { error: updateError }] = await Promise.all([
+    supabase
+      .from("client_event_proposals")
+      .delete()
+      .eq("client_id", clientId)
+      .eq("event_id", event)
+      .eq("event_date", eventDate)
+      .is("copied_at", null),
+    supabase
+      .from("client_event_proposals")
+      .update({ dismissed_at: null, dismissed_by: null })
+      .eq("client_id", clientId)
+      .eq("event_id", event)
+      .eq("event_date", eventDate)
+      .not("copied_at", "is", null),
+  ]);
+  if (deleteError || updateError) return { ok: false, message: "Décision non annulée." };
 
   revalidatePath("/");
   return { ok: true };

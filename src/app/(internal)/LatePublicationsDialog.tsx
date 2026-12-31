@@ -310,7 +310,7 @@ export function LatePublicationsDialog({
                           {item.scheduledTime ? ` · ${item.scheduledTime.slice(0, 5)}` : ""}
                         </span>
                         {item.pendingCollaboration && (
-                          <span className="mt-1 block text-xs leading-relaxed text-[#8a5700]">
+                          <span className="mt-1 block text-xs leading-relaxed text-[#8f2230]">
                             Invitez {item.pendingCollaboration} en collaboration avant de confirmer.
                           </span>
                         )}

@@ -693,7 +693,7 @@ export function BudgetEditor({
             )}
 
             {financed && !tracking && (
-              <div className={`rounded-2xl border p-4 transition-colors ${directBilling ? "border-[#f0c36d] bg-[#fff8ec]" : "border-line bg-canvas"}`}>
+              <div className={`rounded-2xl border p-4 transition-colors ${directBilling ? "border-[#e8b3bc] bg-[#fdf4f6]" : "border-line bg-canvas"}`}>
                 <label className="flex items-start gap-3">
                   <input
                     type="checkbox"
@@ -760,7 +760,7 @@ export function BudgetEditor({
                       <p className="text-sm font-medium">
                         {line.label}
                         {automatic && <span className="ml-2 badge bg-[#e8f2ff] text-[#0b5e9f]">Automatique</span>}
-                        {line.billedDirectly && <span className="ml-2 badge bg-[#fff4e5] text-[#8a5700]">Facturé à part</span>}
+                        {line.billedDirectly && <span className="ml-2 badge bg-[#fcedf0] text-[#8f2230]">Facturé à part</span>}
                       </p>
                       <p className="mt-0.5 text-xs text-ink-faint">
                         {line.quantity} × {formatEuros(line.unitPriceCents)}
@@ -1208,8 +1208,8 @@ function ShootingPanel({
         vendue, offerte par inadvertance.
       */}
       {suspicious.length > 0 && (
-        <div className="mt-3 rounded-2xl border border-[#f0c36d] bg-[#fff8ec] p-4">
-          <strong className="text-sm text-[#8a5700]">
+        <div className="mt-3 rounded-2xl border border-[#e8b3bc] bg-[#fdf4f6] p-4">
+          <strong className="text-sm text-[#8f2230]">
             {suspicious.length} shooting{suspicious.length > 1 ? "s" : ""} à 0 € alors que le forfait de la période était déjà pris
           </strong>
           <p className="mt-1 text-xs leading-relaxed text-ink-soft">
@@ -1291,7 +1291,7 @@ function InvoiceBoard({
                         ? "bg-[#e8f8f1] text-state-approved-ink"
                         : month.status === "faite"
                           ? "bg-[#e8f2ff] text-[#0b5e9f]"
-                          : "bg-[#fff4e5] text-[#8a5700]"
+                          : "bg-[#fcedf0] text-[#8f2230]"
                     }`}>
                       {INVOICE_STATUS_LABELS[month.status]}
                     </span>
@@ -1452,11 +1452,11 @@ function SummaryPanel({
             alert.level === "info"
               ? "border-state-approved/30 bg-state-approved/5"
               : alert.level === "reliquat"
-                ? "border-[#f0c36d] bg-[#fff8ec]"
+                ? "border-[#e8b3bc] bg-[#fdf4f6]"
                 : "border-state-changes/40 bg-state-changes/5"
           }`}
         >
-          <strong className={`text-sm ${alert.level === "info" ? "text-state-approved-ink" : alert.level === "reliquat" ? "text-[#8a5700]" : "text-state-changes-ink"}`}>
+          <strong className={`text-sm ${alert.level === "info" ? "text-state-approved-ink" : alert.level === "reliquat" ? "text-[#8f2230]" : "text-state-changes-ink"}`}>
             {alert.title}
           </strong>
           <p className="mt-1 text-xs leading-relaxed text-ink-soft">{alert.detail}</p>

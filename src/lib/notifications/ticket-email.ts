@@ -161,10 +161,10 @@ export function buildHtmlBody(input: TicketEmailInput): string {
 
   const escalation = input.escalationReasons?.length
     ? emailPanel({
-        bgcolor: "#fdf3ef",
+        bgcolor: "#fdf4f5",
         margin: "16px 0 0",
-        cell: "border-left:3px solid #b4451f;border-radius:0 6px 6px 0;",
-        body: `<p style="margin:0;font-size:14px;color:#b4451f;">À arbitrer : ${
+        cell: "border-left:3px solid #a32f3d;border-radius:0 6px 6px 0;",
+        body: `<p style="margin:0;font-size:14px;color:#a32f3d;">À arbitrer : ${
           escape(input.escalationReasons.join(" · "))
         }</p>`,
       })

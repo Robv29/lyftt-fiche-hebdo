@@ -47,7 +47,7 @@
 /** Une alerte d'entrée : sans nombre, c'est le « quand » qui presse. */
 export interface NavAlert {
   label: string;
-  /** `decision` : rouge, un geste attendu. Sinon orange : une échéance approche. */
+  /** `decision` : rouge vif, un geste attendu. Sinon rouge sourd : une échéance approche. */
   tone?: "decision";
 }
 
@@ -146,8 +146,8 @@ export function groupNavEntries(entries: readonly NavEntry[]): NavSection[] {
 /**
  * Ce qu'une section doit afficher quand elle est repliée.
  *
- * La somme des compteurs, et l'alerte la plus grave — `decision` (rouge) passe
- * devant une échéance (orange). L'étiquette **nomme l'entrée d'origine** :
+ * La somme des compteurs, et l'alerte la plus grave — `decision` (rouge vif)
+ * passe devant une échéance (rouge sourd). L'étiquette **nomme l'entrée d'origine** :
  * sans elle, un point rouge sur « La production » serait inattribuable, alors
  * que `.nav-dot` est rendu avec `role="img"` et son étiquette lue à voix
  * haute.

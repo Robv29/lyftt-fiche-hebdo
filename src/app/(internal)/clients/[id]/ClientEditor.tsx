@@ -205,7 +205,7 @@ export function ClientEditor({
         quelque part sans dire où.
       */}
       {open && aimed !== null && (
-        <style>{`#${aimed}{box-shadow:0 0 0 3px rgba(183,98,0,.35);border-radius:12px;}`}</style>
+        <style>{`#${aimed}{box-shadow:0 0 0 3px rgba(168,51,63,.35);border-radius:12px;}`}</style>
       )}
 
       {open && (

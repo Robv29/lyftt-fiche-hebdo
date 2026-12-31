@@ -44,7 +44,7 @@ export interface MonthDossier {
 }
 
 const STATUS_BADGE: Record<InvoiceStatus, string> = {
-  a_faire: "bg-[#fff4e5] text-[#8a5700]",
+  a_faire: "bg-[#fcedf0] text-[#8f2230]",
   faite: "bg-[#e8f2ff] text-[#0b5e9f]",
   prelevement_programme: "bg-[#e8f8f1] text-state-approved-ink",
 };
