@@ -186,6 +186,15 @@
    deux se partagent l'espace libre et la pastille flotte au milieu. */
 .nav-item .nav-dot + b, .mobile-nav .nav-dot + b { margin-left:6px; }
 .nav-item b, .mobile-nav b { margin-left:auto; min-width:20px; height:20px; padding:0 5px; display:grid; place-items:center; border-radius:99px; background:#ff5961; color:#fff; font-size:10px; box-shadow:0 2px 7px rgba(115,0,9,.24); }
+/* Alerte chiffrée : le chiffre dans la pastille, demandé pour les publications
+   en retard. Rouge vif par défaut — c'est la couleur du compteur juste
+   au-dessus, pour qu'un 2 sur Publications et un 2 sur Tickets se ressemblent. */
+/* Échéance qui approche : la même pastille ramenée au rouge sourd du point,
+   pour qu'un délai ne se lise pas comme un geste attendu aujourd'hui. */
+.nav-item b.nav-count-deadline, .mobile-nav b.nav-count-deadline { background:#c04a5a; box-shadow:0 2px 7px rgba(110,24,36,.24); }
+/* Alerte chiffrée et compteur sur la même ligne : une seule marge automatique,
+   sinon les deux se partagent l'espace libre et la première flotte au milieu. */
+.nav-item b + b, .mobile-nav b + b { margin-left:6px; }
 .profile-chip { position:relative; z-index:1; margin-top:auto; display:flex; align-items:center; gap:10px; padding:14px 10px 4px; border-top:1px solid rgba(255,255,255,.12); }
 .profile-chip>span, .topbar-profile>span { flex:0 0 auto; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; background:#fff; color:var(--primary-deep); font-weight:750; font-size:11px; box-shadow:0 3px 10px rgba(5,45,80,.15); }
 .profile-chip div, .topbar-profile div { min-width:0; display:flex; flex-direction:column; }

@@ -72,13 +72,44 @@ function writeCollapsed(keys: readonly string[]): void {
   }
 }
 
+/**
+ * La pastille d'alerte : un point, ou le chiffre dans le point.
+ *
+ * Robin, pour les publications en retard : « avec le chiffre sur le point
+ * rouge ». Rendre un point **et** un compteur côte à côte aurait fait deux
+ * pastilles pour un seul travail ; le chiffre s'écrit donc dedans, et la
+ * pastille garde sa teinte, son `role="img"` et son étiquette — celle-ci dit
+ * toujours de quoi il s'agit, là où un nombre seul se lit « problème » sans
+ * dire lequel.
+ *
+ * La version chiffrée emprunte la forme du compteur de l'entrée (`.nav-item b`),
+ * pour qu'un 2 sur Publications et un 2 sur Tickets clients se ressemblent. Son
+ * ton n'est pas perdu pour autant : `nav-count-deadline` la ramène au rouge
+ * sourd quand c'est une échéance qui approche, et non un geste attendu.
+ */
 function AlertDot({ alert, title = true }: { alert: NavAlert; title?: boolean }) {
+  const label = alert.label;
+  const hint = title ? label : undefined;
+
+  if (alert.count && alert.count > 0) {
+    return (
+      <b
+        className={alert.tone === "decision" ? undefined : "nav-count-deadline"}
+        role="img"
+        aria-label={label}
+        title={hint}
+      >
+        {alert.count}
+      </b>
+    );
+  }
+
   return (
     <i
       className={alert.tone === "decision" ? "nav-dot nav-dot-decision" : "nav-dot"}
       role="img"
-      aria-label={alert.label}
-      title={title ? alert.label : undefined}
+      aria-label={label}
+      title={hint}
     />
   );
 }

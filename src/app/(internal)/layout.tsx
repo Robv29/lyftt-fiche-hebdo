@@ -401,15 +401,20 @@ export default async function InternalLayout({
    * La lecture, elle, est déjà faite pour la pop-up et bornée aux trois rôles
    * que `weekly_sheet_items_write` autorise à cocher : aucune requête de plus.
    *
-   * Un point, pas un compteur : le compte est dans le libellé, lu au survol et
-   * par le lecteur d'écran, et un chiffre de plus dans la barre se lirait comme
-   * une charge de travail à abattre plutôt que comme un retard à rattraper.
+   * **Le chiffre est dans la pastille**, et non à côté d'elle — Robin : « avec
+   * le chiffre sur le point rouge ». C'est l'exception assumée parmi les
+   * alertes, et elle se justifie : un shooting à classer ou une fiche à
+   * compléter demandent le même geste qu'il y en ait un ou six, alors qu'un
+   * retard de publication se rattrape coche par coche. Le nombre dit donc
+   * combien de gestes restent. L'étiquette reste lue au survol et par le
+   * lecteur d'écran : un nombre seul se lit « problème » sans dire lequel.
    */
   const latePublicationsCount = latePublications?.late.length ?? 0;
   const publicationAlert = latePublicationsCount > 0
     ? {
         label: `${latePublicationsCount} publication${latePublicationsCount > 1 ? "s" : ""} en retard à confirmer`,
         tone: "decision" as const,
+        count: latePublicationsCount,
       }
     : null;
 

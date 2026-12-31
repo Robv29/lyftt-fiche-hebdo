@@ -116,6 +116,28 @@ describe("la remontée des pastilles", () => {
     expect(summary.alert).toEqual({ label: "Shootings : 1 shooting à classer", tone: "decision" });
   });
 
+  it("fait peser une alerte chiffrée dans le total replié", () => {
+    /*
+     * Le chiffre des publications en retard vit sur l'alerte, pas sur le
+     * compteur de l'entrée : sans cette addition, replier « Le quotidien »
+     * ferait disparaître ce nombre du seul endroit qui résume la section.
+     */
+    const summary = sectionSummary({
+      key: "quotidien",
+      label: "Le quotidien",
+      entries: [
+        entry("/publications", {
+          label: "Publications",
+          alert: { label: "2 publications en retard à confirmer", tone: "decision", count: 2 },
+        }),
+        entry("/fiches", { label: "Planning", badge: 3 }),
+      ],
+    });
+    expect(summary.badge).toBe(5);
+    // Le chiffre ne monte pas sur le point : il est déjà dans le total voisin.
+    expect(summary.alert).toEqual({ label: "Publications : 2 publications en retard à confirmer", tone: "decision" });
+  });
+
   it("ne remonte rien quand il n'y a rien", () => {
     const summary = sectionSummary({ key: "clients", label: "Les clients", entries: [entry("/clients")] });
     expect(summary).toEqual({ badge: 0, alert: null });

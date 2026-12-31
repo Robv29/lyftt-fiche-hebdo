@@ -49,6 +49,22 @@ export interface NavAlert {
   label: string;
   /** `decision` : rouge vif, un geste attendu. Sinon rouge sourd : une échéance approche. */
   tone?: "decision";
+  /**
+   * Le chiffre **dans** la pastille, quand l'alerte en porte un.
+   *
+   * Robin, pour les publications en retard : « avec le chiffre sur le point
+   * rouge ». Deux pastilles côte à côte — un point et un compteur — diraient
+   * deux fois la même chose ; le chiffre s'écrit donc dans le point, qui garde
+   * sa teinte et son étiquette.
+   *
+   * **Facultatif, et il le reste.** Les autres alertes sont muettes par choix :
+   * pour un shooting à classer ou une fiche à compléter, le geste est le même
+   * qu'il y en ait un ou six — ouvrir l'onglet et trancher —, et le compte est
+   * déjà dans le libellé, lu au survol et par le lecteur d'écran. Le retard de
+   * publication, lui, se rattrape coche par coche : son nombre dit combien de
+   * gestes restent.
+   */
+  count?: number;
 }
 
 export interface NavEntry {
@@ -162,10 +178,22 @@ export function sectionSummary(section: NavSection): { badge: number; alert: Nav
     // section repliée annoncerait plus de travail qu'elle n'en contient.
     if (!entry.overviewCounter) badge += entry.badge ?? 0;
     if (!entry.alert) continue;
+    /*
+     * Une alerte chiffrée pèse dans le total replié, au même titre qu'un
+     * compteur : sans cela, replier « Le quotidien » ferait disparaître les
+     * publications en retard du seul endroit qui les résume. Le compteur de la
+     * vue d'ensemble, lui, reste exclu — il compte les alertes, pas les gestes.
+     */
+    if (!entry.overviewCounter) badge += entry.alert.count ?? 0;
     const candidate: NavAlert = {
       label: `${entry.label} : ${entry.alert.label}`,
       tone: entry.alert.tone,
     };
+    /*
+     * Le chiffre ne monte pas sur le point de la section : il est déjà dans le
+     * total juste à côté. Deux fois le même nombre sur une même ligne se lit
+     * comme deux travaux différents.
+     */
     if (!alert || (candidate.tone === "decision" && alert.tone !== "decision")) alert = candidate;
   }
 
