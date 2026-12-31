@@ -77,7 +77,18 @@ const TONE_INK: Record<"alert" | "warn" | "good" | "calm", string> = {
 };
 
 const TILE =
-  "flex w-[118px] shrink-0 flex-col gap-1.5 rounded-2xl border border-line bg-white/95 px-3 py-2.5 shadow-[0_6px_18px_rgba(17,63,115,.07)] backdrop-blur transition-colors hover:border-primary-soft";
+  "flex min-w-0 flex-col gap-1.5 rounded-2xl border border-line bg-white/95 px-3 py-2.5 shadow-[0_6px_18px_rgba(17,63,115,.07)] backdrop-blur transition-colors hover:border-primary-soft";
+
+/**
+ * La tuile, et sa pulsation quand elle attend un geste.
+ *
+ * `tile-alert` vit dans la feuille de styles : une animation ne se décrit pas
+ * en classes utilitaires, et la déclarer une fois évite que deux écrans
+ * battent à deux rythmes.
+ */
+function tileClass(panel: DashboardPanel): string {
+  return panel.tone === "alert" ? `${TILE} tile-alert` : TILE;
+}
 
 /** Ce qu'on lit sur la tuile : l'icône, le chiffre, le nom. */
 function TileFace({ panel }: { panel: DashboardPanel }) {
@@ -147,32 +158,38 @@ export function DashboardPanels({ panels }: { panels: DashboardPanel[] }) {
   return (
     <>
       {/*
-        La barre colle en haut de l'écran : un raccourci qu'il faut remonter
-        chercher n'est plus un raccourci. Elle défile horizontalement sur
-        téléphone plutôt que de couper les libellés — c'est le nom de l'encart
-        qui dit ce qu'on va ouvrir.
+        Des tuiles, et non des pastilles. Le chiffre monte en tête, grand, et le
+        nom passe dessous en petit : de loin — un lundi matin, l'écran posé à
+        côté — on lit « 13 » avant de lire « Événements ». C'est le chiffre, et
+        lui seul, qui porte la couleur au repos. Seules les tuiles qui attendent
+        un geste s'entourent de rouge, et elles le font en pulsant : si les
+        douze étaient cerclées en permanence, elles crieraient ensemble et plus
+        rien ne ressortirait.
 
-        Des tuiles, et non plus des pastilles. Le chiffre monte en tête, grand,
-        et le nom passe dessous en petit : de loin — un lundi matin, l'écran
-        posé à côté — on lit « 13 » avant de lire « Événements ». C'est le
-        chiffre, et lui seul, qui vire au rouge quand quelque chose attend ;
-        les contours restent identiques partout, sinon quatre tuiles cerclées
-        de couleur crient toutes en même temps et plus rien ne ressort.
+        **Elles occupent la largeur, elles ne défilent plus.** Les dernières —
+        les publications du jour — sortaient de l'écran et ne se voyaient qu'en
+        poussant la barre de côté : un chiffre qu'il faut aller chercher ne
+        prévient personne. `auto-fit` les répartit sur la largeur réelle et
+        passe à la ligne quand elles n'entrent plus, plutôt que de les couper.
+
+        Le collage en haut ne vaut qu'à partir du grand écran, là où tout tient
+        sur une ligne. Sur téléphone, quatre rangées figées mangeraient la
+        moitié de la page qu'elles sont censées annoncer.
       */}
       <nav
-        className="sticky top-0 z-30 -mx-2 mb-1 flex gap-2 overflow-x-auto scroll-px-2 px-2 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="-mx-2 mb-1 grid grid-cols-[repeat(auto-fit,minmax(88px,1fr))] gap-2 px-2 py-2 lg:sticky lg:top-0 lg:z-30"
         aria-label="Encarts du tableau de bord"
       >
         {panels.map((panel) =>
           panel.href ? (
-            <Link key={panel.key} href={panel.href} className={TILE}>
+            <Link key={panel.key} href={panel.href} className={tileClass(panel)}>
               <TileFace panel={panel}/>
             </Link>
           ) : (
             <button
               key={panel.key}
               type="button"
-              className={`${TILE} text-left`}
+              className={`${tileClass(panel)} text-left`}
               onClick={(event) => {
                 triggerRef.current = event.currentTarget;
                 setOpenKey(panel.key);
