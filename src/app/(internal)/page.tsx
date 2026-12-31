@@ -495,7 +495,8 @@ export default async function DashboardPage() {
       key: "evenements",
       label: "Événements à préparer",
       icon: "calendar",
-      badge: eventsWaiting > 0 ? `${eventsWaiting} à proposer` : "tous proposés",
+      // Le chiffre seul : le nom de la tuile dit déjà ce qu'on compte.
+      badge: eventsWaiting > 0 ? `${eventsWaiting}` : "à jour",
       tone: eventsWaiting > 0 ? "alert" : "calm",
       content: <EditorialEventAlerts rows={eventAlerts} canPropose={profile?.role !== "commercial"}/>,
     });
