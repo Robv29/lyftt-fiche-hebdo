@@ -630,7 +630,12 @@ export default async function DashboardPage() {
           <Link href="/fiches" className="btn w-fit shrink-0 border border-white/20 bg-white/10 text-white shadow-none backdrop-blur-sm hover:bg-white/20"><Icon name="calendar" className="h-4 w-4"/>Ouvrir le planning</Link>
         </div>
 
-        <div className="dashboard-hero-metrics relative mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+        {/*
+            Huit chiffres : deux rangées de quatre sur un écran courant, une
+            seule sur un grand. Les laisser à quatre colonnes aurait étiré huit
+            cartes démesurées plutôt que d'en montrer davantage d'un coup.
+          */}
+        <div className="dashboard-hero-metrics relative mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-8">
           <HeroMetric icon="check" label="Validations en attente" value={awaitingClient.length} href="#validations" tone={awaitingClient.length ? "alert" : "calm"} />
           <HeroMetric icon="clock" label="Fiches à renvoyer" value={toResend.length} href="/fiches" tone={toResend.length ? "alert" : "calm"} />
           <HeroMetric icon="message" label="Nouveaux retours" value={newTickets.length} href="/retours" tone={newTickets.length ? "alert" : "calm"} />
@@ -669,7 +674,7 @@ export default async function DashboardPage() {
             repoussaient le reste hors de l'écran. « Relancer » ouvre la fiche
             avec le message de rappel déjà prêt.
           */
-          <ul className="grid divide-y divide-line xl:grid-cols-2 xl:divide-x">
+          <ul className="grid divide-y divide-line xl:grid-cols-2 xl:divide-x 2xl:grid-cols-3">
             {awaitingShown.map((sheet) => {
               const client = sheet.clients as unknown as { name: string } | null;
               const deadline = sheet.validation_deadline_at ? deadlineState(new Date(sheet.validation_deadline_at)) : null;

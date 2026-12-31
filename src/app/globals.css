@@ -209,6 +209,17 @@
 .topbar-profile small { color:var(--text-muted); font-size:10px; }
 .main-content { min-height:calc(100vh - 100px); padding:34px clamp(22px,4vw,58px) 64px; border:1px solid rgba(227,232,239,.9); border-top:0; border-radius:0 0 28px 28px; background:var(--app-bg); }
 .main-content>div { max-width:1400px; margin-inline:auto; animation:page-arrive var(--motion-ui) var(--ease-out) both; }
+/*
+ * L'accueil, lui, prend tout.
+ *
+ * Les 1400 px protègent la lecture : une phrase qui court sur deux mille
+ * pixels se relit de travers, et la plupart des écrans de l'application sont
+ * faits de phrases. L'accueil n'en est pas — ce sont des compteurs, des
+ * pastilles et des listes à deux colonnes, qui gagnent à chaque pixel. Sur un
+ * grand écran, le plafond laissait deux larges bandes grises de chaque côté
+ * pendant que les fiches en attente s'empilaient sur une seule colonne.
+ */
+.main-content>div.dashboard-page { max-width:none; }
 .mobile-nav { display:none; }
 
 /*
