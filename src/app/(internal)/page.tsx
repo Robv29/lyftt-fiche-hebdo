@@ -34,6 +34,21 @@ import { readMonthlyPoints } from "@/lib/internal/monthly-point-read";
 import { monthlyPointMisses, MONTHLY_POINT_MISS_ALERT } from "@/lib/domain/monthly-point";
 import { findTrackingProduct, trackingMonthLabel } from "@/lib/domain/monthly-tracking";
 
+/**
+ * Le niveau de santé, traduit en ton de tuile.
+ *
+ * Deux échelles existent déjà — celle de la note (`health-score.ts`) et celle
+ * des encarts — et c'est la traduction, et non une troisième échelle, qui les
+ * relie. Un objectif tenu se voit en vert ; en dessous du seuil d'alerte, le
+ * chiffre vire au rouge vif, comme tout ce qui réclame un geste.
+ */
+const HEALTH_PANEL_TONE: Record<ReturnType<typeof healthTone>, DashboardPanel["tone"]> = {
+  success: "good",
+  warning: "warn",
+  danger: "alert",
+  info: "calm",
+};
+
 /*
  * Jamais de version mise en cache.
  *
@@ -437,7 +452,13 @@ export default async function DashboardPage() {
       label: "Santé de l’agence",
       icon: "chart",
       badge: metrics.health.score === null ? "non notée" : `${metrics.health.score} %`,
-      tone: "calm",
+      /*
+       * Le seul chiffre de la barre qui se lit comme une note : il prend donc
+       * la couleur de son niveau, et le barème est celui de `health-score.ts`,
+       * le même qu'Indicateurs. Recomposer un seuil ici ferait dire à l'accueil
+       * « à surveiller » là où l'autre écran dirait « en alerte ».
+       */
+      tone: HEALTH_PANEL_TONE[healthTone(metrics.health.score)],
       content: <AgencyHealth metrics={metrics}/>,
     },
   ];
@@ -501,6 +522,82 @@ export default async function DashboardPage() {
       content: <EditorialEventAlerts rows={eventAlerts} canPropose={profile?.role !== "commercial"}/>,
     });
   }
+
+  /*
+   * Les tuiles qui mènent à un écran plutôt qu'à un encart.
+   *
+   * Ce sont les chiffres qui décident de la semaine — une fiche qu'un client
+   * n'a pas validée, un retour sans réponse, une publication qui n'est pas
+   * sortie — et ils vivaient uniquement dans le bandeau, qui ne suit pas le
+   * défilement. La barre, elle, colle en haut : le chiffre reste sous l'œil
+   * quand on est descendu au milieu de la liste des fiches.
+   *
+   * Aucun d'eux n'ouvre de panneau : on ne traite pas une validation dans un
+   * tiroir, on va sur la fiche.
+   */
+  panels.push(
+    {
+      key: "validations",
+      label: "Validations en attente",
+      icon: "check",
+      badge: `${awaitingClient.length}`,
+      tone: awaitingClient.length > 0 ? "alert" : "good",
+      href: "#validations",
+    },
+    {
+      key: "a-renvoyer",
+      label: "Fiches à renvoyer",
+      icon: "clock",
+      badge: `${toResend.length}`,
+      tone: toResend.length > 0 ? "alert" : "good",
+      href: "/fiches",
+    },
+    {
+      key: "a-preparer",
+      label: "Fiches à préparer",
+      icon: "layers",
+      badge: `${toPrepare}`,
+      tone: "calm",
+      href: "/fiches?tab=next",
+    },
+    {
+      key: "nouveaux-retours",
+      label: "Nouveaux retours",
+      icon: "message",
+      badge: `${newTickets.length}`,
+      tone: newTickets.length > 0 ? "alert" : "good",
+      href: "/retours",
+    },
+    {
+      key: "tickets-prioritaires",
+      label: "Tickets prioritaires",
+      icon: "warning",
+      badge: `${urgent.length}`,
+      tone: urgent.length > 0 ? "alert" : "good",
+      href: "/retours",
+    },
+    {
+      key: "corrections",
+      label: "Corrections production",
+      icon: "layers",
+      badge: `${production.length}`,
+      tone: "calm",
+      href: "/production",
+    },
+    {
+      /*
+       * Deux nombres plutôt qu'un : « 6 » seul ne dit pas s'il en reste trois
+       * ou aucune. C'est la seule tuile dont le compteur est une fraction, et
+       * c'est voulu — une publication manquée se compte sur la journée.
+       */
+      key: "publications",
+      label: "Publications du jour",
+      icon: "send",
+      badge: `${published}/${publications.length}`,
+      tone: publications.length > 0 && published < publications.length ? "warn" : "good",
+      href: "/publications",
+    },
+  );
 
   return (
     <div className="dashboard-page">

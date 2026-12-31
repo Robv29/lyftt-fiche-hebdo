@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/Icon";
 import { Portal } from "@/components/Portal";
@@ -36,9 +37,67 @@ export interface DashboardPanel {
    * « à jour », « non notée ». La tuile le rend en grand.
    */
   badge?: string | null;
-  /** `alert` quand quelque chose attend, `calm` quand c'est pour information. */
-  tone?: "alert" | "calm";
-  content: ReactNode;
+  /**
+   * Le ton du chiffre, et lui seul.
+   *
+   * `alert` quand quelque chose attend, `warn` pour un niveau qui se dégrade
+   * sans rien réclamer encore, `good` pour un objectif tenu, `calm` pour une
+   * information. Quatre tons et non deux : un score de santé qui reste noir
+   * quel qu'il soit ne dit rien en passant — et c'est pourtant le seul chiffre
+   * de la barre qui se lit comme une note.
+   */
+  tone?: "alert" | "warn" | "good" | "calm";
+  /**
+   * L'encart à ouvrir. Absent pour une tuile qui mène ailleurs : voir `href`.
+   */
+  content?: ReactNode;
+  /**
+   * L'écran où mène la tuile, quand elle n'ouvre pas d'encart.
+   *
+   * Toutes les tuiles ne peuvent pas porter un encart : « 7 validations en
+   * attente » se traite sur la fiche, pas dans un panneau latéral. Les deux
+   * se lisent pareil dans la barre — c'est le chiffre qu'on vient y chercher
+   * — et seul le geste diffère, ouvrir ou s'y rendre.
+   */
+  href?: string;
+}
+
+/**
+ * La couleur du chiffre, pour chaque ton.
+ *
+ * Déclarée ici et nulle part ailleurs : Tailwind ne lit pas une classe
+ * composée à l'exécution, et deux écrans qui recomposeraient leur rouge
+ * finiraient par ne plus dire le même mot au même moment.
+ */
+const TONE_INK: Record<"alert" | "warn" | "good" | "calm", string> = {
+  alert: "text-state-changes-ink",
+  warn: "text-state-progress-ink",
+  good: "text-state-approved-ink",
+  calm: "text-ink",
+};
+
+const TILE =
+  "flex w-[118px] shrink-0 flex-col gap-1.5 rounded-2xl border border-line bg-white/95 px-3 py-2.5 shadow-[0_6px_18px_rgba(17,63,115,.07)] backdrop-blur transition-colors hover:border-primary-soft";
+
+/** Ce qu'on lit sur la tuile : l'icône, le chiffre, le nom. */
+function TileFace({ panel }: { panel: DashboardPanel }) {
+  /*
+   * Tous les compteurs ne sont pas des nombres : « non notée », « à calculer »,
+   * « à jour ». Un mot rendu au corps d'un chiffre déborde la tuile, alors il
+   * descend d'un cran.
+   */
+  const short = (panel.badge ?? "").length <= 5;
+  return (
+    <>
+      <Icon name={panel.icon} className="h-3.5 w-3.5 shrink-0 text-ink-faint"/>
+      {panel.badge && (
+        <strong className={`block truncate leading-none ${short ? "text-xl" : "text-sm"} ${TONE_INK[panel.tone ?? "calm"]}`}>
+          {panel.badge}
+        </strong>
+      )}
+      <span className="text-[10px] font-semibold leading-tight text-ink-soft">{panel.label}</span>
+    </>
+  );
 }
 
 export function DashboardPanels({ panels }: { panels: DashboardPanel[] }) {
@@ -104,39 +163,26 @@ export function DashboardPanels({ panels }: { panels: DashboardPanel[] }) {
         className="sticky top-0 z-30 -mx-2 mb-1 flex gap-2 overflow-x-auto scroll-px-2 px-2 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         aria-label="Encarts du tableau de bord"
       >
-        {panels.map((panel) => {
-          const alert = panel.tone === "alert";
-          /*
-           * Tous les compteurs ne sont pas des nombres : « non notée », « à
-           * calculer », « à jour ». Un mot rendu au corps d'un chiffre déborde
-           * la tuile, alors il descend d'un cran.
-           */
-          const short = (panel.badge ?? "").length <= 5;
-          return (
+        {panels.map((panel) =>
+          panel.href ? (
+            <Link key={panel.key} href={panel.href} className={TILE}>
+              <TileFace panel={panel}/>
+            </Link>
+          ) : (
             <button
               key={panel.key}
               type="button"
-              className="flex w-[118px] shrink-0 flex-col gap-1.5 rounded-2xl border border-line bg-white/95 px-3 py-2.5 text-left shadow-[0_6px_18px_rgba(17,63,115,.07)] backdrop-blur transition-colors hover:border-primary-soft"
+              className={`${TILE} text-left`}
               onClick={(event) => {
                 triggerRef.current = event.currentTarget;
                 setOpenKey(panel.key);
               }}
               aria-haspopup="dialog"
             >
-              <Icon name={panel.icon} className="h-3.5 w-3.5 shrink-0 text-ink-faint"/>
-              {panel.badge && (
-                <strong
-                  className={`block truncate leading-none ${short ? "text-xl" : "text-sm"} ${
-                    alert ? "text-state-changes-ink" : "text-ink"
-                  }`}
-                >
-                  {panel.badge}
-                </strong>
-              )}
-              <span className="text-[10px] font-semibold leading-tight text-ink-soft">{panel.label}</span>
+              <TileFace panel={panel}/>
             </button>
-          );
-        })}
+          ),
+        )}
       </nav>
 
       {open && (
