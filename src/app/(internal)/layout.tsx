@@ -384,6 +384,36 @@ export default async function InternalLayout({
     : null;
 
   /*
+   * Pastille des publications en retard.
+   *
+   * Robin : « sur le menu publication faut mettre la notif rouge si y a
+   * besoin ». Le retard n'était signalé que par la pop-up — une fenêtre qu'on
+   * ferme, et qui ne revient qu'au chargement suivant. Après l'avoir fermée,
+   * plus rien dans l'écran ne dit qu'il reste des publications à cocher.
+   *
+   * Rouge vif — le ton « decision » — et non une échéance qui approche : la
+   * sortie était hier au plus tard, le geste est attendu maintenant.
+   *
+   * **Seul `late` l'allume.** `awaitingApproval` est en retard aussi, mais sa
+   * case est grisée tant que le client n'a pas validé : réclamer un geste que
+   * l'écran refuse, c'est la pastille qu'on apprend à ignorer. Même raison que
+   * la pastille des fiches à compléter, bornée à ceux qui peuvent les remplir.
+   * La lecture, elle, est déjà faite pour la pop-up et bornée aux trois rôles
+   * que `weekly_sheet_items_write` autorise à cocher : aucune requête de plus.
+   *
+   * Un point, pas un compteur : le compte est dans le libellé, lu au survol et
+   * par le lecteur d'écran, et un chiffre de plus dans la barre se lirait comme
+   * une charge de travail à abattre plutôt que comme un retard à rattraper.
+   */
+  const latePublicationsCount = latePublications?.late.length ?? 0;
+  const publicationAlert = latePublicationsCount > 0
+    ? {
+        label: `${latePublicationsCount} publication${latePublicationsCount > 1 ? "s" : ""} en retard à confirmer`,
+        tone: "decision" as const,
+      }
+    : null;
+
+  /*
    * La pop-up est montée dès le lundi, même avant 9 h : elle arme son propre
    * minuteur. La coquille ne décide que du jour — elle seule connaît l'heure de
    * Paris — et de l'état de la réunion.
@@ -459,7 +489,7 @@ export default async function InternalLayout({
         ...(managesProduction
           ? [{ href: "/reunion", label: "Réunion", icon: "bell", badge: null, alert: meetingNavAlert }]
           : []),
-        { href: "/publications", label: "Publications", icon: "send", badge: null },
+        { href: "/publications", label: "Publications", icon: "send", badge: null, alert: publicationAlert },
         { href: "/fiches", label: "Planning", icon: "calendar", badge: null },
         { href: "/clients", label: "Clients", icon: "users", badge: null, alert: dossierAlert },
         ...(managesProduction
